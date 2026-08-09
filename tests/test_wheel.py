@@ -86,3 +86,20 @@ def test_option_entry_has_no_same_bar_profit_at_mid() -> None:
 def test_wheel_rejects_invalid_delta() -> None:
     with pytest.raises(ValueError, match="call_target_delta"):
         WheelConfig(call_target_delta=0.5)
+
+
+def test_wheel_is_truncation_safe() -> None:
+    index = pd.bdate_range("2022-01-03", periods=80)
+    prices = pd.Series(100.0 * np.exp(np.linspace(0.0, 0.08, len(index))), index=index)
+    iv, cash, rates = _inputs(prices)
+    config = WheelConfig(tenor_trading_days=10, strike_increment=0.01)
+    full = run_wheel_backtest(prices, iv, cash, rates, config=config)
+    cutoff = index[55]
+    truncated = run_wheel_backtest(
+        prices.loc[:cutoff],
+        iv.loc[:cutoff],
+        cash.loc[:cutoff],
+        rates.loc[:cutoff],
+        config=config,
+    )
+    pd.testing.assert_series_equal(full.equity.loc[:cutoff], truncated.equity)

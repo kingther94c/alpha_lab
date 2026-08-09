@@ -206,7 +206,6 @@ def run_wheel_backtest(
             option is None
             and not transitioned
             and position >= 1
-            and position + config.tenor_trading_days < len(frame)
         )
         if can_enter:
             signal_spot = float(frame["spot"].iloc[position - 1])
@@ -288,7 +287,11 @@ def run_wheel_backtest(
                     signal_spot=signal_spot,
                     signal_iv=signal_vol,
                     commission=commission,
-                    expiry=index[position + config.tenor_trading_days],
+                    expiry=(
+                        index[position + config.tenor_trading_days]
+                        if position + config.tenor_trading_days < len(index)
+                        else pd.NaT
+                    ),
                 )
             )
 
