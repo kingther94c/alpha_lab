@@ -189,45 +189,63 @@ def main() -> None:
     print("\n--- 2. Thirty years, every overlapping one-year outcome period (no fee) ---")
     print(tbl.to_string(formatters={c: "{:.2%}".format for c in tbl.columns}))
 
-    # --- 3. compounded, with the fee a real fund charges ---------------------
-    print("\n--- 3. Compounded through non-overlapping annual resets, 0.79% fee on the funds ---")
-    comp = {}
+    # --- 3. compounded, across every reset alignment --------------------------
+    # An annual-reset result depends on which month the resets land in, and the
+    # dependence is not small: the worst 12-month index move in the sample is
+    # -44.8%, but July-aligned windows only ever saw -24.7%. Reporting one
+    # alignment quietly reports whichever crashes that alignment happened to
+    # straddle, so every figure here is taken across all twelve.
+    print("\n--- 3. Compounded through annual resets, all 12 alignments, 0.79% fee on funds ---")
+    worst_any = float((market.spot / market.spot.shift(12) - 1).min())
+    worst_jul = float((market.spot.iloc[::12] / market.spot.iloc[::12].shift(1) - 1).min())
+    print(f"    worst 12-month index move, any alignment {worst_any:.2%}; "
+          f"July-aligned only {worst_jul:.2%}")
+
+    cohort_sets = {}
     for label, buf, pfrom in specs:
         if buf == 0.0:
             continue
         df = buffer_fund_outcomes(market, buffer=buf, protect_from=pfrom, fee=0.0079,
-                                  dates=market.spot.index[::12], cap_haircut=CAP_HAIRCUT)
-        comp[label] = df
+                                  cap_haircut=CAP_HAIRCUT)
+        cohort_sets[label] = df[["return usd", "return sgd"]]
     for cap, lbl in ((0.10, "Ours: carry-funded ATM call spread +10%"),):
         d = structured_cohort_outcomes(market, (("call", 1, 0.0), ("call", -1, cap)),
                                        deposit_rate=DEPOSIT, horizon_years=1.0)
-        d = d.loc[d.index.isin(market.spot.index[::12])]
-        comp[lbl] = pd.DataFrame({"return usd": d["multiple usd"] - 1,
-                                  "return sgd": d["multiple sgd"] - 1}, index=d.index)
+        cohort_sets[lbl] = pd.DataFrame({"return usd": d["multiple usd"] - 1,
+                                         "return sgd": d["multiple sgd"] - 1}, index=d.index)
+    ann_all = market.total_return.pct_change(12).dropna()
+    fx_all = (market.fx / market.fx.shift(12)).reindex(ann_all.index)
+    cohort_sets["S&P 500 total return"] = pd.DataFrame(
+        {"return usd": ann_all, "return sgd": (1 + ann_all) * fx_all - 1})
 
     out_rows = {}
-    for label, df in comp.items():
-        u, s = df["return usd"], df["return sgd"]
+    for label, df in cohort_sets.items():
+        cagr_u, cagr_s, worst_u, worst_s, dds, terms = [], [], [], [], [], []
+        for offset in range(12):
+            u, s = df["return usd"].iloc[offset::12], df["return sgd"].iloc[offset::12]
+            if len(u) < 25:
+                continue
+            cagr_u.append(float((1 + u).prod()) ** (1 / len(u)) - 1)
+            cagr_s.append(float((1 + s).prod()) ** (1 / len(s)) - 1)
+            worst_u.append(float(u.min()))
+            worst_s.append(float(s.min()))
+            dds.append(max_drawdown_episode((1 + s).cumprod())["max_dd"])
+            terms.append(float((1 + s).prod()))
         out_rows[label] = {
-            "USD CAGR": float((1 + u).prod()) ** (1 / len(u)) - 1,
-            "SGD CAGR": float((1 + s).prod()) ** (1 / len(s)) - 1,
-            "worst yr USD": float(u.min()), "worst yr SGD": float(s.min()),
-            "SGD MaxDD": max_drawdown_episode((1 + s).cumprod())["max_dd"],
-            "terminal SGD": float((1 + s).prod()),
+            "USD CAGR med": float(np.median(cagr_u)),
+            "SGD CAGR med": float(np.median(cagr_s)),
+            "SGD CAGR range": max(cagr_s) - min(cagr_s),
+            "worst yr USD": min(worst_u),          # across every alignment, not one
+            "worst yr SGD": min(worst_s),
+            "SGD MaxDD": min(dds),
+            "terminal SGD med": float(np.median(terms)),
         }
-    ann_idx = market.total_return.reindex(market.spot.index).iloc[::12].pct_change().dropna()
-    ann_fx = fx.reindex(ann_idx.index)
-    idx_sgd = (1 + ann_idx) * (ann_fx / ann_fx.shift(1)) - 1
-    out_rows["S&P 500 total return"] = {
-        "USD CAGR": float((1 + ann_idx).prod()) ** (1 / len(ann_idx)) - 1,
-        "SGD CAGR": float((1 + idx_sgd.dropna()).prod()) ** (1 / len(idx_sgd.dropna())) - 1,
-        "worst yr USD": float(ann_idx.min()), "worst yr SGD": float(idx_sgd.min()),
-        "SGD MaxDD": max_drawdown_episode((1 + idx_sgd.dropna()).cumprod())["max_dd"],
-        "terminal SGD": float((1 + idx_sgd.dropna()).prod())}
-    comp_tbl = pd.DataFrame(out_rows).T.sort_values("SGD CAGR", ascending=False)
+    comp_tbl = pd.DataFrame(out_rows).T.sort_values("SGD CAGR med", ascending=False)
     print(comp_tbl.to_string(formatters={c: "{:.2%}".format for c in comp_tbl.columns
-                                         if c != "terminal SGD"}
-                             | {"terminal SGD": "{:.2f}x".format}))
+                                         if c != "terminal SGD med"}
+                             | {"terminal SGD med": "{:.2f}x".format}))
+    print("    'worst yr' is the worst any alignment ever produced — a floor that only holds "
+          "for some reset months is not a floor.")
 
     d = ensure_dir(REPORTS_DIR)
     periods.to_csv(d / "buffer_etf_validation.csv", index=False)
