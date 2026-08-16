@@ -30,6 +30,45 @@ def drawdown(returns: Frame) -> Frame:
     return wealth / peak - 1
 
 
+def max_drawdown_episode(wealth: pd.Series) -> dict:
+    """Locate the worst drawdown in a wealth index and measure how long it ran.
+
+    "Length" is the *underwater* length: peak to the first observation that
+    regains the peak. If the peak is never regained the episode is censored at
+    the end of the sample and ``recovered`` is False — reporting peak-to-trough
+    only would flatter a strategy that simply never came back.
+
+    Returns keys: max_dd, peak, trough, recovery, n_to_trough, n_underwater,
+    recovered.
+    """
+    w = wealth.dropna()
+    if w.empty:
+        return {"max_dd": float("nan"), "peak": None, "trough": None, "recovery": None,
+                "n_to_trough": 0, "n_underwater": 0, "recovered": False}
+
+    dd = w / w.cummax() - 1
+    trough = dd.idxmin()
+    pre = w.loc[:trough]
+    peak = pre.idxmax()
+    peak_level = float(pre.loc[peak])
+
+    post = w.loc[trough:]
+    regained = post[post >= peak_level]
+    recovered = not regained.empty
+    recovery = regained.index[0] if recovered else w.index[-1]
+
+    idx = w.index
+    return {
+        "max_dd": float(dd.min()),
+        "peak": peak,
+        "trough": trough,
+        "recovery": recovery,
+        "n_to_trough": int(idx.get_loc(trough) - idx.get_loc(peak)),
+        "n_underwater": int(idx.get_loc(recovery) - idx.get_loc(peak)),
+        "recovered": recovered,
+    }
+
+
 def annualized_vol(returns: Frame, periods: int = 252) -> Frame | float:
     """sqrt(periods) * std. Default assumes daily returns."""
     return returns.std() * np.sqrt(periods)
