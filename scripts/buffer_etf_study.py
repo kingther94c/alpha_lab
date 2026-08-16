@@ -152,7 +152,6 @@ def main() -> None:
 
     # --- 2. thirty-year frontier ---------------------------------------------
     market = load_market_inputs(30)
-    fx = market.fx
     rows = {}
     specs = [("No protection (index, capped)", 0.0, 0.0),
              ("Buffer 9%", 0.09, 0.0), ("Buffer 15%", 0.15, 0.0), ("Buffer 20%", 0.20, 0.0),
