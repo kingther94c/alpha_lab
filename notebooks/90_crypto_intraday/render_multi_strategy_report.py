@@ -328,13 +328,12 @@ so execution is strictly after signal formation. 2026 is held out (PM holdout) a
 out-of-sample</b> and the combined book returns {(((1+combos['combo_eqcap'][combos.index.year==2025].fillna(0)).prod())-1)*100:+.1f}% there.</div>
 
 <h2>5 · Verdict &amp; what would break it</h2>
-<p style="font-size:13px"><b>Verdict: <span style="color:#16a34a">accept_monitoring</span></b> as a diversified book.
-The combination is robust — <b>positive every calendar year</b>
-({(((1+combos['combo_eqcap'][combos.index.year==2022].fillna(0)).prod())-1)*100:+.0f}% in the 2022 bear,
-{(((1+combos['combo_eqcap'][combos.index.year==2025].fillna(0)).prod())-1)*100:+.0f}% in the 2025 OOS) — and over the
+<p style="font-size:13px"><b>Verdict: <span style="color:#d97706">needs_revision</span></b> as a diversified book
+(see the P7 decision record). By year it made {(((1+combos['combo_eqcap'][combos.index.year==2022].fillna(0)).prod())-1)*100:+.0f}% in the 2022 bear,
+{(((1+combos['combo_eqcap'][combos.index.year==2025].fillna(0)).prod())-1)*100:+.0f}% in 2025, and over the
 full cycle beats BTC on <i>both</i> return ({fmt_pct(sm_eq['CAGR'])} vs {fmt_pct(sm_btc['CAGR'])} CAGR) and drawdown
 ({fmt_pct(sm_eq['MaxDD'])} vs {fmt_pct(sm_btc['MaxDD'])}). The honest cost is <b>upside capture</b>: in the 2024 one-way
-bull the hedged book made only +{(((1+combos['combo_eqcap'][combos.index.year==2024].fillna(0)).prod())-1)*100:.0f}%
+bull the hedged book made {(((1+combos['combo_eqcap'][combos.index.year==2024].fillna(0)).prod())-1)*100:+.0f}%
 against BTC's +110% — it trades beta for all-weather smoothness (diversification ratio {meta['diversification_ratio']:.2f}×).
 It is not a single "alpha" — it is a <i>portfolio</i> whose edge is the low correlation itself.</p>
 <ul style="font-size:13px">

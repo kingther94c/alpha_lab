@@ -5,7 +5,7 @@
 | **Slug**         | `crypto-multi-strategy-book-v3`                               |
 | **Date**         | 2026-06-04                                                    |
 | **Researcher**   | (session)                                                    |
-| **Status**       | `accept_monitoring`                                          |
+| **Status**       | `needs_revision` (2026-12-25; was `accept_monitoring`, see §9) |
 | **Notebook**     | `notebooks/90_crypto_intraday/60_multi_strategy_book.ipynb`  |
 | **Report**       | `reports/crypto_v3_multi_strategy.html`                      |
 | **Supersedes**   | — (complements P6; P6's carry is sleeve S1 here)            |
@@ -21,7 +21,7 @@
 > equal-capital book is +8.1% / +25.1% / −5.7% / +29.2% (2022–2025). The 2026 holdout was **not**
 > re-evaluated: its published figures (book −2.6%, S5 −17.2%) carry the same bias and are somewhat
 > worse in truth. S1 is the sleeve most changed: its levered use in the risk-budget books rests on a
-> Sharpe half as large as published. The status was not re-decided here.
+> Sharpe half as large as published. Status changed to `needs_revision` (§9).
 >
 > | 2022-04 → 2025-12, excess of cash | published engine | full costs |
 > |---|---|---|
@@ -184,6 +184,18 @@ CAGR) and drawdown (−15% vs −67%), and every sleeve has an articulated mecha
 net-of-everything Sharpe. The edge *is* the low correlation. Monitor: (i) the carry funding−financing
 spread, (ii) the rolling correlation of S2↔S3, (iii) trailing-quarter combined Sharpe — kill/resize if
 it goes ≤ 0 for two consecutive quarters.
+
+**Update 2026-12-25 — `needs_revision`.** With trading costs charged in full, the equal-capital book
+still earns Sharpe 0.94 in sample, but the reasons given above have weakened: it loses money in 2024
+(−5.7%), its best-looking sleeve has half the Sharpe, and the 2026 holdout was already negative before
+the correction. What has to be settled before this can be monitored again:
+
+1. Put an error band on the 0.94 (block bootstrap; still open in §7) and sweep the sleeve parameters.
+2. Decide whether S1 carry (P6, also `needs_revision`) and S3 (Sharpe 0.33) still earn their place.
+3. Drop or re-justify the risk-budget variants: they lever S1 up to 10x on its published Sharpe.
+
+The strategy code and its weights are unchanged. The demo bot can keep running to test the execution
+leg; its results are not evidence for the strategy, and this status does not support trading it live.
 
 ## 10. Next steps
 

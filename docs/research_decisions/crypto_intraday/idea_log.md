@@ -52,7 +52,7 @@ Sources marked `internal prior / not externally verified` are my own assumptions
 | 20 | funding_adjusted_trend | internal prior | weight trend signals by sign of funding | close + funding | 1h+ | medium | medium | low | deferred | combine #12 with #16 |
 | 21 | oi_expansion | internal prior | rising OI + rising price = new longs entering | OI (Binance metrics) | 1h+ | medium | medium | low (lagged) | deferred | requires Binance Vision metrics endpoint (TODO loader extension) |
 | 22 | oi_contraction | internal prior | falling OI + price = position unwind | OI | 1h+ | medium | medium | low | deferred | mirror of #21 |
-| 23 | basis_premium | internal prior; CME literature on cash-and-carry (no specific cite) | spot–perp basis carries information about positioning | spot + perp close | 1h+ | low | low | low (lagged) | **BUILT → accept_monitoring (P6)** | market-neutral cash-and-carry: +15.7% gross-of-financing, ~+7-11% net of cash cost / −1.1% MaxDD, positive every regime incl. 2025 OOS; needed an ms/µs-timestamp loader fix |
+| 23 | basis_premium | internal prior; CME literature on cash-and-carry (no specific cite) | spot–perp basis carries information about positioning | spot + perp close | 1h+ | low | low | low (lagged) | **BUILT → needs_revision (P6; was accept_monitoring until the 2026-12 cost correction)** | market-neutral cash-and-carry: +15.7% gross-of-financing, ~+7-11% net of cash cost / −1.1% MaxDD, positive every regime incl. 2025 OOS; needed an ms/µs-timestamp loader fix |
 
 ## P2 — Cross-asset (deferred)
 
@@ -106,7 +106,7 @@ operators → one idea per return source). All daily, leak-safe, excess-of-cash.
 |---|------|--------|-----------|------|---------|----------|------------------|--------------|--------|-------|
 | 46 | ts_trend_daily_ls | well-known (Moskowitz/Ooi/Pedersen 2012, TS-momentum) | BTC/ETH above/below 50d MA, long/short on perp | perp close | 1 day | low (~19/yr) | medium | low (lagged) | **BUILT → accept_monitoring (P7, S2)** | net Sharpe 0.67; profits in 2022 bear; the directional sleeve |
 | 47 | macro_credit_gate | internal prior; credit-as-risk-appetite (rehab of dropped #37) | hold crypto only when HYG credit regime risk-on (non-price-volume gate) | HYG (yfinance) / BAA10Y (FRED) | 1 day | low (~10/yr) | low | low (lagged a day) | **BUILT → accept_monitoring (P7, S5)** | net Sharpe 0.50; orthogonal (|ρ|≤0.12); driven by exogenous macro, not crypto price |
-| 48 | multi_strategy_book | portfolio theory; #44 ensemble realized | combine S1–S5 (carry/trend/XS-mom/funding-contra/macro) by equal-capital + risk-budget | the five sleeve returns | 1 day | derived | derived | low | **BUILT → accept_monitoring (P7)** | mean\|ρ\|=0.11, ΣρPairs=−0.25, DR=2.0; combo Sharpe **1.15** vs BTC 0.51, CAGR 20% vs 14%, MaxDD −15% vs −67%; +ve every year incl. 2025 OOS |
+| 48 | multi_strategy_book | portfolio theory; #44 ensemble realized | combine S1–S5 (carry/trend/XS-mom/funding-contra/macro) by equal-capital + risk-budget | the five sleeve returns | 1 day | derived | derived | low | **BUILT → needs_revision (P7; was accept_monitoring until the 2026-12 cost correction)** | mean\|ρ\|=0.11, ΣρPairs=−0.25, DR=2.0; combo Sharpe **1.15** vs BTC 0.51, CAGR 20% vs 14%, MaxDD −15% vs −67%; +ve every year incl. 2025 OOS |
 
 ## Caveats
 

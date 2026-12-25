@@ -3,7 +3,7 @@
 **Slug**: `crypto_intraday/P6-spot-perp-carry`
 **Date**: 2026-06-03
 **Researcher**: Kelvin Chen (+ agent)
-**Status**: **accept_monitoring**
+**Status**: **needs_revision** (2026-12-25; was `accept_monitoring` — see §9)
 **Notebook**: [50_spot_perp_carry.ipynb](../../../notebooks/90_crypto_intraday/50_spot_perp_carry.ipynb)
 **Supersedes**: extends P2/P5 — the first *market-neutral* crypto strategy in this engagement
 **Skills used**: `idea-generation` (return-source map → flow/carry vein), `auditing-for-leakage`
@@ -17,8 +17,7 @@
 > every regime" no longer holds even before financing. After full financing (scenario B of §6b) the
 > four-year net is roughly +4% rather than +6.9%. The threshold and smoothing variants that trade more
 > suffer more: `thr=5e-05` goes from +6.9% to −1.2%, 72h smoothing from +11.7% to +5.1%, so
-> "cost-insensitive" in §7 is too strong. The status was not re-decided here; the edge is thinner than
-> this record says.
+> "cost-insensitive" in §7 is too strong. Status changed to `needs_revision` (§9).
 
 ## 0. Why this exists — the v1 lesson
 
@@ -181,6 +180,18 @@ It is *not* `accept` because the spread-adjusted return is modest, thin in low-f
 operational/liquidation realism is unmodeled. **Monitor** the live **funding − financing spread** (not
 funding alone), basis behavior in stress, and collateral-yield capture. **Kill** if the trailing-quarter
 funding − financing spread ≤ 0 net of trading cost, or on a perp-leg margin/liquidation event.
+
+**Update 2026-12-25 — `needs_revision`.** With trading costs charged in full, the case above no longer
+holds: 2022 loses money even before financing, and after full financing an estimated +4% is left over
+four years, roughly 1% a year. What has to be settled before this can be monitored again:
+
+1. Rerun §5–§7 on the fixed engine with the T-bill rate charged by the engine (`cash_rate=`), and
+   report the financed result as the headline.
+2. Decide how much of the financing collateral really recovers; scenario C assumes 50%.
+3. Re-check the holding rule: variants that trade more (72h smoothing, higher thresholds) lose most or
+   all of the return.
+
+The 2026 PM holdout stays locked until then.
 
 ## 10. Next steps
 

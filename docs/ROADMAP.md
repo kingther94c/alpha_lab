@@ -28,7 +28,8 @@ What the research so far says about where to aim (`docs/research_decisions/`):
 
 - Intraday (5m / 1h) technical and ML signals on BTC/ETH — killed by costs.
 - Congressional flow expressed through sector ETFs — no edge.
-- The daily five-sleeve crypto book — the only thing that reached paper trading.
+- The daily five-sleeve crypto book — the only thing that reached paper trading; back to
+  `needs_revision` now that costs are charged in full (as is its carry sleeve, P6).
 - Forecasting ETF volatility with HAR instead of EWMA — a real but small gain, worth
   nothing for a monthly position size (parked).
 - Ranking 38 ETFs month by month with a fitted model — no better than 12-1 momentum,
@@ -167,7 +168,8 @@ now fixed and covered by tests:
 
 - **The engine charged half the trading costs.** Turnover is a half-sum of |Δw|; the one-way rate was
   applied to it. In-sample P7 falls from Sharpe 1.10 to 0.94 and CAGR 17.0% to 14.2%, its carry
-  sleeve from 3.81 to 1.88. No closed study changes verdict; affected records carry a dated correction.
+  sleeve from 3.81 to 1.88. The rejected studies stay rejected; P6 and P7 went from
+  `accept_monitoring` to `needs_revision`. Affected records carry a dated correction.
 - **Month-end signals on weekends were dropped.** `resample("ME")` labels fall on a weekend about 30%
   of the time and the engine skipped them silently; it now raises, and `period_end_prices` gives the
   right labels. The sector and country momentum strategies were affected (corrected Sharpe about 0.05

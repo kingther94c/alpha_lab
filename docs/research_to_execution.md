@@ -215,8 +215,8 @@ lot sizes and order minimums would leave the legs more than 10% of capital off t
 rebalance is `SKIPPED` before any order rather than left half-hedged. For P7 use at least 5,000 USDT. A
 bot's state belongs to one environment — demo history is refused in live mode, because its faucet offset
 would hide real losses. Use a dedicated (sub-)account: the bot treats all BTC / ETH in the spot account as
-its own. Validate on demo first; size small; the P7 2026 OOS was negative (it defends, it doesn't profit in
-a crypto bear).
+its own. Validate on demo first; size small; P7 is `needs_revision`, so nothing here supports trading it
+live yet: its 2026 OOS was negative (it defends, it doesn't profit in a crypto bear).
 
 ---
 
