@@ -63,7 +63,8 @@ declared robustness check, the holdout, and the acceptance rule.
   squared return over 5 / 22 / 66 days, log Garman–Klass variance over 1 / 5 / 22 days);
   `har_pooled` — the same, one model for all assets; `lgbm_pooled` — LightGBM on those
   plus trailing 5 / 22-day return and SPY's 22-day variance, fixed hyper-parameters.
-  All predict log variance with Duan smearing. Still inline in the notebook.
+  All predict log variance with Duan smearing (`ml.models.LogTarget`). Features inline in
+  the notebook.
 - **Fit:** `alpha_lab.ml.walk_forward.walk_forward_predict`, expanding window, refit
   every 91 days, last 21 days of each training fold purged.
 - **Loss / test:** QLIKE; `alpha_lab.ml.evaluate.forecast_skill` (Diebold–Mariano with
@@ -172,8 +173,8 @@ in the P7 book.
 
 - Revisit when the post-2022 sample is about two years longer, or for a use that trades
   more often than monthly — the 5-day horizon is where the forecast gain is clearest.
-- If it is ever accepted, lift the HAR features and the log-target wrapper from the
-  notebook into `src/alpha_lab/` (backlog).
+- If it is ever accepted, lift the HAR features from the notebook into `src/alpha_lab/`
+  (backlog). The log-target wrapper was lifted when the crypto study needed it too.
 - Next study on the forecast layer: cross-sectional ETF ranking against 12-1 momentum.
 
 ## 11. Appendix / supporting artifacts
