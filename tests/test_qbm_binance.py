@@ -140,3 +140,10 @@ def test_a_capital_that_lot_sizes_would_leave_half_hedged_is_untradable():
     hedge = pd.Series({"BTC.s": 0.15, "BTC.p": -0.15})
     small, enough = (b.untradable(b.build_plan(hedge, c, PRICES), c) for c in (500.0, 10_000.0))
     assert [x.split()[0] for x in small] == ["BTC.p"] and enough == []
+
+
+def test_a_flip_below_the_order_minimum_at_least_closes_the_position():
+    b = _broker(StubExchange(positions=[_long("ETH/USDT:USDT", 0.01)], min_cost=100.0))       # +40 USDT
+    plan = b.build_plan(pd.Series({"ETH.p": -0.003}), 10_000.0, PRICES)                       # target -30
+    assert b.rebalance_to_target(plan) == ([("perp", "sell", "ETH/USDT:USDT", 0.01)], [])
+    assert b.fut.reduce_only == ["ETH/USDT:USDT"]

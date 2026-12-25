@@ -141,9 +141,28 @@ class Store:
     def all_strategy_equity(self) -> list[float]:
         """De-fauceted equity path = raw total - faucet offset. The drawdown kill-switch reads THIS so the
         faucet cash present at the first mark can't inflate the denominator and hide a real drawdown.
-        The offset is set once: cash added or withdrawn LATER counts as strategy PnL."""
-        off = self.get_faucet_offset() or 0.0
-        return [t - off for t in self.all_equity_totals()]
+        The offset is set once: cash added or withdrawn LATER counts as strategy PnL. After a capital cut
+        (see :meth:`rebase_capital`) the path goes on without a jump, moving by PnL / the smaller capital."""
+        off, scale = self.get_faucet_offset() or 0.0, 1.0
+        cuts = {c["row"]: c for c in self.get_kv("capital_cuts") or []}
+        path = []
+        for row, total in enumerate(self.all_equity_totals()):
+            if row in cuts:
+                off, scale = cuts[row]["offset"], cuts[row]["scale"]
+            path.append((total - off) * scale)
+        return path
+
+    def rebase_capital(self, capital: float) -> None:
+        """From the next mark on, measure PnL against ``capital`` if it is below the capital measured
+        against so far. Otherwise a loss of half a small book would read as a few percent of the old one.
+        Raising capital changes nothing: the smaller base is the stricter one."""
+        totals, cuts = self.all_equity_totals(), self.get_kv("capital_cuts") or []
+        current = cuts[-1]["capital"] if cuts else totals[0] - (self.get_faucet_offset() or 0.0)
+        equity = self.all_strategy_equity()[-1]
+        if 0 < capital < current and equity > 0:
+            cuts.append({"row": len(totals), "offset": totals[-1] - capital, "scale": equity / capital,
+                         "capital": float(capital)})
+            self.set_kv("capital_cuts", cuts)
 
     # -- single-flight rebalance lock (cross-process advisory) -------------
     def try_claim_rebalance_lock(self, owner: str, now_iso: str, stale_after_s: float = 600.0) -> bool:

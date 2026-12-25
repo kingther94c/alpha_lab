@@ -16,7 +16,7 @@ import datetime as dt
 import os
 import time
 
-from quant_bot_manager.core import notify, risk
+from quant_bot_manager.core import notify, risk, state
 from quant_bot_manager.core.schema import BotConfig
 from quant_bot_manager.core.store import Store
 
@@ -98,6 +98,7 @@ def mark(bot, store: Store, capital: float) -> tuple[float, float, float]:
     store.append_equity(utcnow().isoformat(), eq, fe, se)
     if store.get_faucet_offset() is None:             # set once: free demo-faucet cash above strategy capital
         store.set_faucet_offset(store.all_equity_totals()[0] - capital)
+    store.rebase_capital(capital)
     return eq, fe, se
 
 
@@ -183,15 +184,17 @@ def rebalance_once(bot, cfg: BotConfig, *, store: Store | None = None, from_flat
             return finish([], asof, gross, f"SKIPPED(capital {live.capital:,.0f} too small: {'; '.join(small)})")
         if why := blocked():
             return finish([], asof, gross, why)
-        # After a partial rebalance only the refused legs are retried; the rest is done for today.
+        # After a partial rebalance only the refused legs are retried; the rest is done for today — unless
+        # capital or method changed since: legs sized differently would not hedge each other.
+        sizing = {"date": today, "capital": live.capital, "method": live.method}
         retry = store.get_kv("refused_legs") or {}
-        if retry.get("date") == today:
+        if sizing.items() <= retry.items():
             plan = plan[plan["symbol"].isin(retry["symbols"])]
         placed, failed = bot.broker.rebalance_to_target(plan, from_flat=from_flat)
         if failed:
             legs = ", ".join(f"{s} {sy}: {reason}" for _, s, sy, reason in failed)
             status = f"{'PARTIAL' if placed else 'FAILED'}({len(failed)} refused: {legs})"
-            store.set_kv("refused_legs", {"date": today, "symbols": [sy for _, _, sy, _ in failed]})
+            store.set_kv("refused_legs", {**sizing, "symbols": [sy for _, _, sy, _ in failed]})
         else:
             status = "ok" if placed else "NOOP(already at target)"
         if not failed or from_flat:                   # from_flat ignores holdings: a retry could double up
@@ -215,7 +218,9 @@ def run(bot, *, max_cycles: int = 0, **flags):
         base = baseline(bot, **flags).to_dict()
         bot.broker.connect()
     except Exception as e:                            # e.g. missing keys: show it, don't look "running"
-        if store.owner_mode() in (None, mode):
+        other = state.is_running(bot.name) and store.read_status().get("pid") != pid \
+            and not store.read_status().get("starting")            # a healthy loop: leave its status alone
+        if store.owner_mode() in (None, mode) and not other:
             store.write_status({**store.read_status(), "pid": None, "starting": False, "last_heartbeat": None,
                                 "error": f"start failed — {type(e).__name__}: {str(e)[:160]}"})
         raise

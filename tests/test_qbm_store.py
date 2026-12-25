@@ -77,3 +77,15 @@ def test_rebalance_lock_steals_a_stale_holder(tmp_path):
     s = Store("t", path=tmp_path / "lk.db")
     assert s.try_claim_rebalance_lock("dead", "2026-06-14T00:00:00") is True
     assert s.try_claim_rebalance_lock("new", "2026-06-14T00:11:00") is True      # 11 min later > 600s -> steal
+
+
+def test_a_capital_cut_measures_later_losses_against_the_smaller_capital(tmp_path):
+    s = Store("t_cut", path=tmp_path / "bot.db")
+    s.append_equity("2026-01-01T00:00:00+00:00", 12_000.0, 0.0, 0.0)
+    s.set_faucet_offset(2_000.0)                                    # 10k capital
+    s.append_equity("2026-01-02T00:00:00+00:00", 11_500.0, 0.0, 0.0)
+    s.rebase_capital(20_000.0)                                      # raising it changes nothing
+    s.rebase_capital(1_000.0)
+    assert s.all_strategy_equity() == [10_000.0, 9_500.0]           # the past is not re-measured
+    s.append_equity("2026-01-03T00:00:00+00:00", 11_000.0, 0.0, 0.0)
+    assert s.all_strategy_equity()[-1] == 4_750.0                   # -500 on 1,000: down half from 9,500

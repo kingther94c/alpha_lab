@@ -495,3 +495,47 @@ def test_a_start_that_fails_to_connect_reports_it_and_claims_nothing(tmp_path, m
     s = store_mod.Store("t_nokeys")
     assert "no keys" in s.read_status()["error"] and s.read_status()["last_heartbeat"] is None
     s.claim_mode("demo")                                            # demo can still use the store
+
+
+def test_the_drawdown_switch_follows_the_capital_in_use(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+    monkeypatch.setattr(runner.time, "sleep", lambda *_: None)
+    bot, _ = _bot("t_cap", _DecliningBroker([12_000.0, 12_000.0, 11_500.0]), mode="live", max_drawdown_pct=0.10)
+    s = store_mod.Store("t_cap")
+    runner.rebalance_once(bot, BotConfig(), store=s)                # one-shot at the YAML's 10,000
+    runner.run(bot, capital=1_000.0, max_cycles=2)                  # then the bot at 1,000, which loses 500
+    assert s.get_auto_halted() is True
+
+
+def test_a_capital_change_after_a_partial_resizes_every_leg(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+    asked: list = []
+
+    class OneLegRefused(FakeBroker):
+        def rebalance_to_target(self, plan, *, from_flat=False):
+            asked.append(list(plan["symbol"]))
+            return [("perp", "buy", "BTC.p", 1.0)], [("perp", "sell", "ETH.p", "InsufficientFunds")]
+
+    bot, _ = _bot("t_resize", OneLegRefused())
+    s = store_mod.Store("t_resize")
+    for capital in (10_000.0, 4_000.0):
+        runner.rebalance_once(bot, BotConfig(capital=capital), store=s)
+    assert asked == [["BTC.p", "ETH.p"]] * 2
+
+
+def test_a_second_start_that_fails_leaves_the_running_bots_status_alone(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+
+    class NoKeys(FakeBroker):
+        def connect(self):
+            raise RuntimeError("no keys")
+
+    s = store_mod.Store("t_second")
+    healthy = {"pid": 1, "last_heartbeat": dt.datetime.now(dt.UTC).isoformat(), "error": None}
+    s.write_status(healthy)
+    with pytest.raises(RuntimeError, match="no keys"):
+        runner.run(_bot("t_second", NoKeys())[0], max_cycles=1)
+    assert s.read_status() == healthy

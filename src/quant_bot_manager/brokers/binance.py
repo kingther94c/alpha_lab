@@ -135,6 +135,8 @@ class BinanceBroker(Broker):
             side = "buy" if delta > 0 else "sell"
             try:                                              # one bad leg must not abort the rebalance
                 amt = self._round_to_lot(ex, r.symbol, abs(delta))
+                if r.venue == "perp" and have * r.qty < 0 and amt * r.price < floor:
+                    amt, shrinks, floor = abs(have), True, 0.0       # too small to flip: at least close it
                 if amt <= 0 or amt * r.price < floor:         # as close to target as an order can get
                     continue
                 ex.create_order(r.symbol, "market", side, amt, None, {"reduceOnly": True} if shrinks else {})
