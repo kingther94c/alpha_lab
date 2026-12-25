@@ -12,6 +12,8 @@ from io import StringIO
 import httpx
 import pandas as pd
 
+from alpha_lab.data import snapshot as snap
+
 _FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 
 # 3M T-bill, annualized, by year. Used only when FRED is unreachable (cost of cash).
@@ -29,6 +31,7 @@ def load_series(
     end: str | None = None,
     *,
     timeout: float = 30.0,
+    snapshot: str | None = None,
 ) -> pd.DataFrame:
     """Download one or more FRED series and return a wide DataFrame.
 
@@ -42,6 +45,8 @@ def load_series(
     codes : FRED series id(s), e.g. ``"DGS10"`` or ``["DGS10", "DGS2"]``.
     start, end : optional ISO date strings for filtering (applied client-side).
     timeout : per-request timeout in seconds.
+    snapshot : name of a data snapshot (see :mod:`alpha_lab.data.snapshot`). When given,
+        each series is read from that snapshot — downloaded and stored on first use.
 
     Returns
     -------
@@ -55,11 +60,19 @@ def load_series(
     if key := os.environ.get("FRED_API_KEY"):
         headers["X-API-Key"] = key
 
-    frames = []
-    for code in codes:
+    def fetch(code: str) -> pd.DataFrame:
         resp = httpx.get(_FRED_CSV, params={"id": code}, headers=headers, timeout=timeout)
         resp.raise_for_status()
-        frames.append(_parse_fred_csv(resp.text, code))
+        return _parse_fred_csv(resp.text, code)
+
+    frames = []
+    for code in codes:
+        frame = None if snapshot is None else snap.read(snapshot, "fred", code)
+        if frame is None:
+            frame = fetch(code)
+            if snapshot is not None:
+                frame = snap.write(snapshot, "fred", code, frame)
+        frames.append(frame)
 
     df = _merge_fred_frames(frames)
 
@@ -144,35 +157,41 @@ def load_cash_total_return_index(
     base: float = 100.0,
     maturity_days: int = 91,
     timeout: float = 30.0,
+    snapshot: str | None = None,
 ) -> pd.Series:
     """Download FRED DTB3 and return a cash total-return index."""
-    rates = load_series(code, start=start, end=end, timeout=timeout)[code]
+    rates = load_series(code, start=start, end=end, timeout=timeout, snapshot=snapshot)[code]
     return cash_total_return_index(rates, base=base, maturity_days=maturity_days)
 
 
-def load_daily_cash_rate(
+def load_cash_rate(
     index: pd.DatetimeIndex,
     *,
-    start: str | None = None,
-    end: str | None = None,
     timeout: float = 25.0,
+    snapshot: str | None = None,
 ) -> tuple[pd.Series, str]:
-    """Per-calendar-day 3M T-bill rate on ``index`` — the cost of cash for a backtest.
+    """Per-bar 3M T-bill rate on ``index`` — the ``cash_rate`` to pass to ``run_backtest``.
 
-    Fetches FRED ``DTB3`` and forward-fills it onto ``index`` (tz-aware or naive). If
-    FRED is unreachable, falls back to the piecewise-by-year ``TBILL_FALLBACK`` table.
+    Fetches FRED ``DTB3`` and gives each bar the last quote published on or before its
+    date (``index`` may be tz-aware or naive, any frequency). If FRED is unreachable,
+    falls back to the piecewise-by-year ``TBILL_FALLBACK`` table.
     Returns ``(rate, source)`` where ``source`` says which of the two was used.
 
-    The rate is per *calendar* day. Charged once per bar it is exact on a 365-day grid
-    (crypto) and understates financing by ~252/365 on a trading-day grid.
+    Cash accrues every calendar day, so each bar is charged the per-calendar-day rate
+    times the days elapsed since the previous bar: one day on a 365-day grid, three over
+    a weekend on a trading-day grid, 1/24 on an hourly one. The first bar is charged the
+    grid's typical spacing.
     """
     days = (index.tz_localize(None) if index.tz is not None else index).normalize()
     try:
-        raw = load_series("DTB3", start=start, end=end, timeout=timeout)["DTB3"].dropna()
+        raw = load_series("DTB3", timeout=timeout, snapshot=snapshot)["DTB3"].dropna()
         daily = discount_rate_to_daily_rate(raw)
         daily.index = pd.DatetimeIndex(daily.index).normalize()
-        rate, source = daily.reindex(days).ffill().fillna(0.0), "FRED DTB3"
-    except Exception:  # noqa: BLE001 — offline / FRED down → fallback
+        rate = daily.reindex(daily.index.union(days.unique())).ffill().reindex(days).fillna(0.0)
+        source = "FRED DTB3"
+    except (httpx.HTTPError, OSError):  # offline / FRED down -> fallback; bugs still raise
         vals = [TBILL_FALLBACK.get(d.year, TBILL_FALLBACK_DEFAULT) / 365 for d in days]
         rate, source = pd.Series(vals, index=days), "fallback piecewise"
-    return rate.set_axis(index).astype(float), source
+    elapsed = index.to_series().diff().dt.total_seconds() / 86400.0
+    elapsed = elapsed.fillna(elapsed.median() if len(index) > 1 else 1.0)
+    return (rate.set_axis(index) * elapsed).astype(float), source

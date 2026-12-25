@@ -62,7 +62,7 @@ class BookData:
     funding: pd.DataFrame      # 8h, cols <COIN>.p
     df_fund: pd.DataFrame      # daily-mean funding on grid
     hyg: pd.Series             # macro credit proxy on grid
-    rf_daily: pd.Series        # per-day risk-free (cost of cash)
+    rf_daily: pd.Series        # per-bar risk-free (cost of cash)
     prices: pd.DataFrame       # spot+perp close, all legs
     rf_source: str
     macro_source: str
@@ -79,12 +79,19 @@ def _daily_funding(funding: pd.DataFrame, grid: pd.DatetimeIndex) -> pd.DataFram
 
 
 def load_book_data(start: str, end: str, *, allow_holdout: bool = False,
-                   holdout_config: str = "crypto_intraday") -> BookData:
+                   holdout_config: str = "crypto_intraday",
+                   snapshot: str | None = None) -> BookData:
     """Load and align everything the book needs. Set ``allow_holdout=True`` to
-    deliberately release the PM-holdout lock (audited) for the final OOS eval / live."""
+    deliberately release the PM-holdout lock (audited) for the final OOS eval / live.
+
+    ``snapshot`` pins the revisable inputs (HYG, the T-bill rate) to a named data
+    snapshot (:mod:`alpha_lab.data.snapshot`); Binance archives are immutable and
+    cached already. With it, a rerun is offline and reproduces the same numbers.
+    """
+    from alpha_lab.data.align import daily_to_grid
     from alpha_lab.data.holdout import PMHoldout
     from alpha_lab.data.loaders.binance_vision import load_funding, load_klines
-    from alpha_lab.data.loaders.fred import load_daily_cash_rate
+    from alpha_lab.data.loaders.fred import load_cash_rate
     from alpha_lab.data.loaders.yfinance import load_prices
 
     ho = None
@@ -103,12 +110,10 @@ def load_book_data(start: str, end: str, *, allow_holdout: bool = False,
     prices = pd.concat([spot, perp], axis=1)
 
     # cost of cash
-    rf_daily, rf_source = load_daily_cash_rate(grid, start=start, end=end)
+    rf_daily, rf_source = load_cash_rate(grid, snapshot=snapshot)
 
     # macro (beyond price-volume): HYG credit ETF
-    hyg = load_prices("HYG", start, end)["HYG"]
-    hyg.index = pd.DatetimeIndex(hyg.index).tz_localize("UTC")
-    hyg = hyg.reindex(grid).ffill()
+    hyg = daily_to_grid(load_prices("HYG", start, end, snapshot=snapshot)["HYG"], grid)
 
     return BookData(grid=grid, perp_close=perp, spot_close=spot, funding=funding,
                     df_fund=_daily_funding(funding, grid), hyg=hyg, rf_daily=rf_daily,

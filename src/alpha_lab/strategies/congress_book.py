@@ -56,7 +56,7 @@ class CongressBookData:
     sector_prices: pd.DataFrame      # 11 SPDR sector ETF closes
     macro_prices: pd.DataFrame       # QQQ / IWM closes
     bench_prices: pd.DataFrame       # SPY / NANC / KRUZ closes
-    rf_daily: pd.Series              # per-day risk-free (cost of cash)
+    rf_daily: pd.Series              # per-bar risk-free (cost of cash)
     eval_start: pd.Timestamp         # first day all sector ETFs exist
     rf_source: str
     coverage: dict = field(default_factory=dict)
@@ -72,13 +72,16 @@ def load_congress_book_data(
     *,
     refresh: bool = False,
     use_yfinance_sectors: bool = False,
+    snapshot: str | None = None,
 ) -> CongressBookData:
     """Load PTR trades, the ticker→sector map, sector/macro/benchmark ETF prices, and rf.
 
     ``use_yfinance_sectors=False`` (default) relies on the curated CSV + cache only, so
     the build is deterministic and offline-safe; set True to also fill the tail live.
+    ``snapshot`` pins ETF prices and the T-bill rate to a named data snapshot
+    (:mod:`alpha_lab.data.snapshot`).
     """
-    from alpha_lab.data.loaders.fred import load_daily_cash_rate
+    from alpha_lab.data.loaders.fred import load_cash_rate
     from alpha_lab.data.loaders.yfinance import load_prices
 
     trades = load_congress_trades(start=start, end=end, asset_types=("ST",),
@@ -87,15 +90,15 @@ def load_congress_book_data(
                                        use_yfinance=use_yfinance_sectors)
 
     sector_etfs = list(sector_etf_map().values())
-    sector_prices = load_prices(sector_etfs, start=start, end=end)
-    macro_prices = load_prices(MACRO, start=start, end=end)
-    bench_prices = load_prices(BENCH, start=start, end=end)
+    sector_prices = load_prices(sector_etfs, start=start, end=end, snapshot=snapshot)
+    macro_prices = load_prices(MACRO, start=start, end=end, snapshot=snapshot)
+    bench_prices = load_prices(BENCH, start=start, end=end, snapshot=snapshot)
 
     # Eval starts once every sector ETF has a price (XLC 2018 is the binding constraint).
     firsts = [sector_prices[c].first_valid_index() for c in sector_prices.columns]
     eval_start = max(d for d in firsts if d is not None)
 
-    rf_daily, rf_source = load_daily_cash_rate(sector_prices.index, start=start, end=end)
+    rf_daily, rf_source = load_cash_rate(sector_prices.index, snapshot=snapshot)
 
     from alpha_lab.data.congress_universe import coverage_report
     cov = coverage_report(trades.assign(gics=trades["ticker"].map(sector_of)), sector_of)
