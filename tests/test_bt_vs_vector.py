@@ -12,7 +12,6 @@ import pytest
 from alpha_lab.backtest.bt_engine import has_backtrader, run_backtrader_check
 from alpha_lab.backtest.vector import run_backtest
 
-
 pytestmark = pytest.mark.skipif(
     not has_backtrader(),
     reason="backtrader not installed",

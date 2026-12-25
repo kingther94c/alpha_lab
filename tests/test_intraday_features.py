@@ -12,7 +12,6 @@ import pytest
 
 from alpha_lab.features import intraday as f
 
-
 # --- Fixtures --------------------------------------------------------------
 
 @pytest.fixture
@@ -77,11 +76,11 @@ def _truncation_safe(feature_fn, *args_at_t, t: int = 200):
 
 def test_leak_safety_returns_and_vol(ohlcv):
     c = ohlcv["close"]
-    h, l, o = ohlcv["high"], ohlcv["low"], ohlcv["open"]
+    hi, lo, op = ohlcv["high"], ohlcv["low"], ohlcv["open"]
     _truncation_safe(f.log_return, c)
     _truncation_safe(f.realized_vol_close, c)
-    _truncation_safe(f.realized_vol_parkinson, h, l)
-    _truncation_safe(f.realized_vol_garman_klass, o, h, l, c)
+    _truncation_safe(f.realized_vol_parkinson, hi, lo)
+    _truncation_safe(f.realized_vol_garman_klass, op, hi, lo, c)
 
 
 def test_leak_safety_volume(ohlcv):
@@ -91,15 +90,15 @@ def test_leak_safety_volume(ohlcv):
 
 def test_leak_safety_trend_mr(ohlcv):
     c = ohlcv["close"]
-    h, l = ohlcv["high"], ohlcv["low"]
+    hi, lo = ohlcv["high"], ohlcv["low"]
     _truncation_safe(f.ma_slope, c)
     _truncation_safe(f.distance_from_ma, c)
     _truncation_safe(f.breakout_distance, c)
-    _truncation_safe(f.atr, h, l, c)
+    _truncation_safe(f.atr, hi, lo, c)
     _truncation_safe(f.rsi, c)
     _truncation_safe(f.macd, c)
     _truncation_safe(f.bollinger_pct_b, c)
-    _truncation_safe(f.donchian_position, h, l, c)
+    _truncation_safe(f.donchian_position, hi, lo, c)
 
 
 def test_leak_safety_cross_asset(two_asset_close):

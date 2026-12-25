@@ -56,7 +56,7 @@ class WalkForwardSplit:
         train_size: pd.Timedelta | str,
         val_size: pd.Timedelta | str,
         step: pd.Timedelta | str,
-        embargo: pd.Timedelta | str = pd.Timedelta(0),
+        embargo: pd.Timedelta | str = "0D",
         mode: Literal["expanding", "rolling"] = "expanding",
     ):
         self.train_size = pd.Timedelta(train_size)
@@ -112,7 +112,7 @@ class PurgedKFold:
         *,
         n_splits: int,
         label_horizon: pd.Timedelta | str,
-        embargo: pd.Timedelta | str = pd.Timedelta(0),
+        embargo: pd.Timedelta | str = "0D",
     ):
         if n_splits < 2:
             raise ValueError("n_splits must be >= 2")

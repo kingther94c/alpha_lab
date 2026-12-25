@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import pandas as pd
 
-
 _INTERVAL_TO_OFFSET: dict[str, str] = {
     "1m":  "1min",
     "3m":  "3min",

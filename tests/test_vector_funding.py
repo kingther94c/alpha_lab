@@ -81,7 +81,6 @@ def test_funding_zero_when_flat(simple_prices):
 def test_funding_aligned_to_containing_bar():
     """Funding event at HH:00.001 must land in the HH:00 bar (floor), not HH+1:00."""
     idx = pd.date_range("2024-01-01 00:00", periods=10, freq="1min", tz="UTC")
-    prices = pd.DataFrame({"BTCUSDT": np.linspace(100, 101, 10)}, index=idx)
     # Funding at 00:05.001 -> should bucket into 00:05 bar
     funding = pd.DataFrame(
         {"BTCUSDT": [0.0005]},

@@ -77,7 +77,7 @@ class Standardizer:
         self._winsor_hi: pd.Series | float | None = None
         self._fitted = False
 
-    def fit(self, df: pd.DataFrame) -> "Standardizer":
+    def fit(self, df: pd.DataFrame) -> Standardizer:
         x = df
         if self.winsorize_bounds is not None:
             lo_q, hi_q = self.winsorize_bounds

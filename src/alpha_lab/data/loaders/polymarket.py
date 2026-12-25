@@ -12,7 +12,8 @@ most liquidity / volume when several near-duplicates describe the same event.
 from __future__ import annotations
 
 import json
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 import httpx
 import pandas as pd
@@ -162,7 +163,7 @@ def get_market(slug_or_id: str) -> dict:
     except ValueError:
         hits = _get("/markets", {"slug": slug_or_id, "limit": 1})
         if not hits:
-            raise KeyError(f"no Polymarket market with slug {slug_or_id!r}")
+            raise KeyError(f"no Polymarket market with slug {slug_or_id!r}") from None
         raw = hits[0]
     return raw
 

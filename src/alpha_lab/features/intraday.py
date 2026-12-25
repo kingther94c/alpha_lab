@@ -22,7 +22,6 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-
 # --- Returns & volatility --------------------------------------------------
 
 def log_return(close: pd.Series, window: int = 1) -> pd.Series:
