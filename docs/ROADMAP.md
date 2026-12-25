@@ -33,8 +33,8 @@ What the research so far says about where to aim (`docs/research_decisions/`):
   nothing for a monthly position size (parked).
 - Ranking 38 ETFs month by month with a fitted model — no better than 12-1 momentum,
   which is itself unproven at that breadth (rejected).
-- Sizing the crypto macro sleeve by a better volatility forecast — the forecast holds out
-  of sample, the sleeve earns less (rejected).
+- Sizing the crypto macro sleeve by a better volatility forecast — the forecast passed its
+  holdout bar narrowly, the sleeve earns less (rejected).
 - A fitted stress probability as an equity de-risking switch — worse than volatility
   alone, no timing value (rejected).
 
@@ -144,15 +144,14 @@ In order of how predictable the target is:
    established there (IC t = 1.4). The universe behaves like about nine independent bets,
    so a monthly ranking edge of plausible size cannot be confirmed in a decade.
 3. **Crypto volatility → sizing the P7 macro sleeve** — done 2026-12, `reject` as a change
-   to the sleeve. LightGBM on hourly realized variance beat EWMA by 15% in design and 22%
-   on the 2024–2025 holdout (t = 2.07): the one forecast confirmed out of sample. Sized by
+   to the sleeve. LightGBM on hourly realized variance beat EWMA by 16% in design and 21%
+   on the 2024–2025 holdout (t = 2.03, a narrow pass that one more lag undoes). Sized by
    it, S5 hits its 25% target (it runs 28.5% today) and is steadier, but earns less in
-   both periods (holdout Sharpe 0.33 vs 0.59) — a sharper forecast cuts leverage right
-   after volatile days, which were followed by rebounds.
+   both periods (holdout Sharpe 0.25 vs 0.55, difference not significant).
 4. **Stress-regime probability as a de-risking switch** — done 2026-12, `reject`. For SPY,
    trend, drawdown, VIX, term and credit spreads added nothing to a one-variable
    volatility model of "a 5% drawdown within a month" (2001–2022); every richer model was
-   significantly worse, and no probability switch had a positive timing return. The
+   significantly worse than volatility alone on Brier, and no probability switch had a positive timing return. The
    holdout was not opened.
 
 What the four say together: volatility is the forecastable thing, a fitted model can
@@ -160,6 +159,28 @@ forecast it better than EWMA, and a better volatility forecast has not made a be
 portfolio. Relative returns and drawdown timing were not forecastable beyond their naive
 baselines with these inputs. Single-asset direction was to come last; nothing here argues
 for trying it.
+
+### Review and hardening ✅ 2026-12
+
+Every notebook in the repo was executed and both legs were reviewed line by line. What that found,
+now fixed and covered by tests:
+
+- **The engine charged half the trading costs.** Turnover is a half-sum of |Δw|; the one-way rate was
+  applied to it. In-sample P7 falls from Sharpe 1.10 to 0.94 and CAGR 17.0% to 14.2%, its carry
+  sleeve from 3.81 to 1.88. No closed study changes verdict; affected records carry a dated correction.
+- **Month-end signals on weekends were dropped.** `resample("ME")` labels fall on a weekend about 30%
+  of the time and the engine skipped them silently; it now raises, and `period_end_prices` gives the
+  right labels. The sector and country momentum strategies were affected (corrected Sharpe about 0.05
+  and −0.40: neither is an edge).
+- **Execution:** legs whose target went to zero were never closed; one sub-lot leg aborted the rest of a
+  rebalance; the drawdown switch missed one-shot runs and counted demo-faucet cash; stale or short feeds
+  traded as signals; live limits could be loosened from the cockpit; demo and live shared one state store.
+- **Data:** misaligned Binance bars after the 2018-02 outage, unfinished bars and truncated files in
+  snapshots, silent fallbacks when a pinned series or a ticker was missing.
+- `ruff check .` is clean over the whole repo, notebooks included.
+
+Not verified: nothing has run against Binance itself since these changes — run the demo stack for a few
+days before anything else.
 
 ---
 

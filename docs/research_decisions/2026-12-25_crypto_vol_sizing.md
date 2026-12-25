@@ -11,7 +11,7 @@
 | **Slug**         | `crypto-vol-sizing`                                                |
 | **Date**         | 2026-12-25                                                         |
 | **Researcher**   | Kelvin (run by Claude in a cloud session)                          |
-| **Status**       | `reject` as a change to S5 — forecast confirmed, sleeve not better |
+| **Status**       | `reject` as a change to S5 — forecast passed narrowly, sleeve not better |
 | **Notebook**     | `notebooks/60_ml/03_crypto_vol_sizing.ipynb`                       |
 | **Report**       | none                                                               |
 | **Supersedes**   | —                                                                  |
@@ -41,7 +41,8 @@ holdout and the acceptance rule were **pre-registered** in the notebook before a
 - **Series:** the sleeve's own position, 50% BTC + 50% ETH rebalanced daily, Binance spot.
 - **Date range:** 2017-09-01 → 2025-12-31. Design through 2023-12-31, out-of-sample
   forecasts from 2019-09-02 (1,547 days). **Holdout 2024-01-01 → 2025-12-31**, opened
-  once; the walk-forward's last full fold ends 2025-11-23 (693 scored days).
+  for one configuration only; re-executing the notebook repeats that same evaluation, which the audit
+  log shows as further releases of the lock; the walk-forward's last full fold ends 2025-11-23 (693 scored days).
   **No 2026 data was loaded** — the crypto engagement's PM holdout (2026-01 → 2026-05)
   was not touched.
 - **Data sources:** `binance_vision.load_klines` spot `1h` and `1d` for BTCUSDT, ETHUSDT;
@@ -50,6 +51,8 @@ holdout and the acceptance rule were **pre-registered** in the notebook before a
   `2026-12-25` (pulled in a cloud session, not in the repo).
 - **Known gaps:** 28 days before 2024 have fewer than 24 hourly bars (exchange outages;
   2018-02-08 has one). A return spanning a gap is kept, so the day's variation still counts.
+  After the outage Binance stamped the bars of 2018-02-09 → 02-11 at 28 minutes past the hour;
+  the loader puts them back on the hour.
 
 ## 4. Signal & portfolio construction
 
@@ -82,31 +85,31 @@ Daily data, 365 bars a year.
 
 | | design 2019-09 → 2023-11 | holdout 2024-01 → 2025-11 |
 |---|---|---|
-| `lgbm` skill vs EWMA | 15.1% | **22.1%** |
-| Diebold–Mariano t | 2.40 | **2.07** |
-| quarters won | 13 of 18 | 5 of 8 |
-| bias (mean forecast ÷ mean realized) | 1.08 | 1.18 |
-| `har_rv` skill / t (design) | 12.1% / 2.15 | not evaluated |
-| `har_rv_plus` skill / t (design) | 11.3% / 2.10 | not evaluated |
+| `lgbm` skill vs EWMA | 15.5% | **21.5%** |
+| Diebold–Mariano t | 2.42 | **2.03** |
+| quarters won | 13 of 18 | 4 of 8 |
+| bias (mean forecast ÷ mean realized) | 1.06 | 1.18 |
+| `har_rv` skill / t (design) | 12.4% / 2.21 | not evaluated |
+| `har_rv_plus` skill / t (design) | 11.7% / 2.15 | not evaluated |
 | incumbent trailing-30 vs EWMA | −22.8% (t −3.7) | −24.6% (t −3.3) |
 
 **Sleeve S5, excess of cash, net of slippage**
 
 | | design, incumbent | design, EWMA | design, `lgbm` | holdout, incumbent | holdout, EWMA | holdout, `lgbm` |
 |---|---|---|---|---|---|---|
-| CAGR | 17.8% | 18.5% | 13.3% | 12.7% | 8.3% | 5.0% |
+| CAGR | 16.6% | 17.3% | 12.3% | 11.4% | 7.0% | 3.2% |
 | AnnVol | 22.5% | 21.3% | 19.1% | 25.6% | 24.5% | 22.4% |
-| Sharpe | 0.84 | 0.90 | 0.75 | 0.59 | 0.45 | 0.33 |
-| MaxDD | −30.9% | −28.3% | −28.2% | −23.5% | −23.4% | −21.5% |
-| vol in market (target 25%) | 28.6% | 27.1% | 24.3% | 28.4% | 27.2% | 24.9% |
-| vol-of-vol | 0.162 | 0.138 | 0.107 | 0.137 | 0.119 | 0.112 |
-| turnover / yr | 6.2 | 6.2 | 8.5 | 6.9 | 7.3 | 9.8 |
-| slippage / yr | 1.0% | 1.0% | 1.4% | 1.1% | 1.2% | 1.6% |
-| t-stat of return difference vs incumbent | — | 0.23 | −1.17 | — | −1.64 | −1.76 |
+| Sharpe | 0.80 | 0.86 | 0.70 | 0.55 | 0.40 | 0.25 |
+| MaxDD | −32.7% | −30.1% | −29.9% | −23.8% | −23.9% | −22.2% |
+| vol in market (target 25%) | 28.6% | 27.1% | 24.4% | 28.4% | 27.2% | 24.9% |
+| vol-of-vol | 0.162 | 0.138 | 0.108 | 0.137 | 0.119 | 0.111 |
+| turnover / yr | 6.2 | 6.2 | 8.4 | 6.9 | 7.3 | 9.9 |
+| slippage / yr | 2.0% | 2.0% | 2.7% | 2.2% | 2.4% | 3.2% |
+| t-stat of return difference vs incumbent | — | 0.23 | −1.13 | — | −1.66 | −1.90 |
 
 ## 6. Diagnostics
 
-- **By year (design):** `lgbm` beat EWMA every year (+3% in 2023 to +29% in 2019); the
+- **By year (design):** `lgbm` beat EWMA every year (+2% in 2023 to +29% in 2019); the
   two linear HAR models lost in 2023 (−13%).
 - **Hourly vs daily:** realized variance from hourly returns averages 1.13× the squared
   daily return — hourly returns are slightly negatively autocorrelated across the day.
@@ -117,14 +120,18 @@ Daily data, 365 bars a year.
 
   | | design: static | timing | cost | holdout: static | timing | cost |
   |---|---|---|---|---|---|---|
-  | incumbent | 25.4% | −4.9% | −1.0% | 15.2% | +3.0% | −1.1% |
-  | EWMA | 24.5% | −3.7% | −1.0% | 14.8% | −0.8% | −1.2% |
-  | `lgbm` | 22.8% | −6.6% | −1.4% | 13.7% | −3.0% | −1.6% |
+  | incumbent | 25.4% | −4.9% | −2.0% | 15.2% | +3.0% | −2.2% |
+  | EWMA | 24.5% | −3.7% | −2.0% | 14.8% | −0.8% | −2.4% |
+  | `lgbm` | 22.8% | −6.2% | −2.7% | 13.7% | −3.1% | −3.2% |
 
-  The sharper the forecast, the more negative the timing term: it cuts leverage hardest
-  right after volatile days, which in this sample were followed by above-average returns.
-  On the holdout that costs `lgbm` 6.0% a year against the incumbent; its lower average
-  leverage (it over-forecasts by 18%) 1.5%; extra turnover 0.5%.
+  Against the incumbent on the holdout, `lgbm` gives up 6.2% a year in timing, 1.5% in
+  average leverage (it over-forecasts by 18%) and 1.0% in slippage. This is arithmetic, not
+  a mechanism: the timing gap has a t-stat of −1.6 on the holdout and −0.4 in design.
+  The obvious story — volatile days are followed by rebounds, so a sharper forecast steps
+  out too early — is a hypothesis these data do not support: returns after the most volatile
+  10–20% of days do not differ significantly from the rest in either period (t 1.1–1.5 in
+  design, −0.1–0.6 on the holdout), and in design EWMA is sharper than the incumbent with
+  *less* negative timing.
 - **`vol_of_vol` was corrected before the holdout was opened.** As first written it
   needed 60 consecutive in-market days and used 45 days of 1,547; it is now computed on
   the in-market days strung together.
@@ -134,16 +141,17 @@ Daily data, 365 bars a year.
 ## 7. Robustness
 
 - [ ] Re-ran with shifted start date — not done.
-- [x] Holdout — forecast skill held (22%, t 2.07); the sleeve result has the same sign in
-      both periods.
-- [x] Declared check — 1-day horizon, design: `lgbm` +14.5% (t 4.35), `har_rv` +12.7%
-      (t 3.88). Same ordering.
+- [x] Holdout — forecast skill held (21.5%), but its significance is fragile: t = 2.03 with the
+      pre-registered 5 Newey–West lags, below 2 with 6 or more, and the best 5% of days carry
+      the whole gain (in design too). The sleeve result has the same sign in both periods.
+- [x] Declared check — 1-day horizon, design: `lgbm` +14.6% (t 4.31), `har_rv` +12.7%
+      (t 3.94). Same ordering.
 - [x] Newey-West SE — throughout.
 - [x] Survivorship — one pre-defined series.
 - [x] Same-day signal/execution check — features end at the close of `t`, labels start
       at `t+1`; the sleeve lags every estimate one more day, as the book does, and
       `run_backtest` lags weights one bar.
-- [ ] Cost sweep — not done; lower costs would narrow the gap by at most 0.5% a year.
+- [ ] Cost sweep — not done; lower costs would narrow the gap by at most 1.0% a year.
 - [x] Cost of cash charged.
 - [ ] Capacity — not relevant at this size.
 
@@ -152,8 +160,7 @@ design period, and `lgbm` once on the holdout.
 
 ## 8. Failure modes
 
-- A volatility forecast controls risk; it does not add return. Where volatile days are
-  followed by rebounds, tracking the target more closely gives return away.
+- A volatility forecast controls risk; it does not add return.
 - Sizing is second-order in this sleeve: it is in the market 60–80% of the time at an
   average leverage of 0.4–0.5 against a cap of 2; the credit gate decides most of the P&L.
 - Two years of holdout, one asset pair, one bull market. The return differences are not
@@ -165,11 +172,12 @@ design period, and `lgbm` once on the holdout.
 ## 9. Decision
 
 Rejected as a change to S5's sizing. The rule needed, on the holdout, a forecast that
-still beats EWMA (passed: 22%, t = 2.07), a steadier sleeve (passed: vol-of-vol 0.112 vs
-0.137, and 24.9% volatility against a 25% target where the incumbent runs 28.4%), and a
-net Sharpe not lower by more than 0.05 (failed: 0.33 vs 0.59). The forecast is real — the
-first on this layer confirmed both in design and out of sample — but it makes the sleeve
-a more exact volatility target, and a more exact volatility target has earned less here.
+still beats EWMA (passed, narrowly: 21.5%, t = 2.03), a steadier sleeve (passed: vol-of-vol
+0.111 vs 0.137, and 24.9% volatility against a 25% target where the incumbent runs 28.4%), and a
+net Sharpe not lower by more than 0.05 (failed: 0.25 vs 0.55). The forecast gain has the
+same sign and size in design and on the holdout, and cleared the pre-registered bar with nothing
+to spare. It makes the sleeve a more exact volatility target, and a more exact volatility target
+has earned less here — a difference that is itself not statistically significant.
 
 **Status:** `reject`
 
@@ -180,8 +188,7 @@ a more exact volatility target, and a more exact volatility target has earned le
 - Leave S5 as it is. Worth knowing: when in the market it runs at about 28.5% volatility,
   not the 25% its target says, because its 30-day estimate lags.
 - The 2024–2025 holdout is spent for this question.
-- The forecast stands wherever variance itself is wanted — risk reporting, or sizing a
-  position whose return does not depend on staying in after a volatile day.
+- The forecast is the better number wherever variance itself is wanted, such as risk reporting.
 - If a second study needs them, lift the hourly realized-variance features from the
   notebook (backlog).
 
@@ -194,3 +201,8 @@ a more exact volatility target, and a more exact volatility target has earned le
 - Holdout audit: `data/results/pm_holdout_audit.jsonl`.
 - Corsi (2009), *A Simple Approximate Long-Memory Model of Realized Volatility*;
   Moreira & Muir (2017), *Volatility-Managed Portfolios*.
+
+**Corrected 2026-12-25, after an internal review.** The first version charged half the
+slippage (an engine bug: costs were applied to half the notional traded) and lost three days of
+2018 to misaligned bars; it also called the forecast "confirmed" and offered the rebound story as
+the reason. Numbers above are from the corrected code. The verdict did not change.

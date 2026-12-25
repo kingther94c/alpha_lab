@@ -93,11 +93,11 @@ Rule: own IC t > 2, edge t > 2, ≥ 60% of years. None passed.
 
 | | CAGR | AnnVol | Sharpe | MaxDD | turnover / yr | t vs momentum | t vs equal weight |
 |---|---|---|---|---|---|---|---|
-| all 38, equal weight | 5.0% | 13.9% | 0.42 | −30.4% | 0.04 | −0.69 | — |
-| `mom_12_1` | 6.2% | 15.4% | 0.47 | −32.7% | 2.3 | — | 0.69 |
-| `blend` | 5.4% | 13.9% | 0.45 | −33.5% | 2.8 | −0.76 | 0.18 |
-| `linear` | 2.5% | 18.3% | 0.23 | −42.3% | 4.1 | −1.38 | −0.98 |
-| `lgbm` | 4.3% | 17.3% | 0.33 | −42.8% | 4.9 | −0.56 | −0.06 |
+| all 38, equal weight | 5.0% | 13.9% | 0.42 | −30.4% | 0.04 | −0.66 | — |
+| `mom_12_1` | 6.1% | 15.4% | 0.46 | −32.8% | 2.3 | — | 0.66 |
+| `blend` | 5.3% | 13.9% | 0.44 | −33.6% | 2.8 | −0.77 | 0.14 |
+| `linear` | 2.4% | 18.3% | 0.22 | −42.4% | 4.1 | −1.40 | −1.05 |
+| `lgbm` | 4.2% | 17.3% | 0.32 | −42.8% | 4.9 | −0.59 | −0.14 |
 
 ## 6. Diagnostics
 
@@ -151,7 +151,7 @@ Rule: own IC t > 2, edge t > 2, ≥ 60% of years. None passed.
 Rejected. No candidate passed the pre-registered rule, so the holdout stayed locked. The
 two fitted models are worse than 12-1 momentum as portfolios, the no-fit blend is
 indistinguishable from it, and momentum itself is not established on this universe over
-2011–2022 (IC t = 1.44; book Sharpe 0.47 against 0.42 for holding everything, t = 0.69).
+2011–2022 (IC t = 1.44; book Sharpe 0.46 against 0.42 for holding everything, t = 0.66).
 The more useful finding is the power calculation: at this breadth and horizon a ranking
 model would need an IC above 0.10 to be confirmed in a decade, which is not a realistic
 expectation.

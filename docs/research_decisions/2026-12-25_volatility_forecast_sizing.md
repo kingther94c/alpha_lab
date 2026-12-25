@@ -44,7 +44,9 @@ declared robustness check, the holdout, and the acceptance rule.
   liquidity and history, fixed up front.
 - **Date range:** 2007-07-02 → 2026-11-30. Design period through 2022-12-31; the first
   out-of-sample forecast is 2011-07-05 (four years of training). **Holdout
-  2023-01-01 → 2026-11-30**, locked with `PMHoldout` and opened once
+  2023-01-01 → 2026-11-30**, locked with `PMHoldout` and opened
+  for one configuration only; re-executing the notebook repeats that same evaluation, which the audit
+  log shows as further releases of the lock
   (`data/results/pm_holdout_audit.jsonl`); the walk-forward's last full fold ends
   2026-09-11.
 - **Data sources:** adjusted daily OHLC via `load_prices(..., field=…, snapshot=…)`;
@@ -98,14 +100,14 @@ Daily data. Forecast skill is `1 − QLIKE(model) / QLIKE(EWMA)`.
 
 | | design, EWMA | design, `har` | holdout, EWMA | holdout, `har` |
 |---|---|---|---|---|
-| CAGR | 3.2% | 2.8% | 3.7% | 3.7% |
+| CAGR | 3.2% | 2.8% | 3.7% | 3.6% |
 | AnnVol | 6.7% | 5.8% | 7.1% | 6.2% |
-| Sharpe | 0.51 | 0.50 | 0.55 | 0.61 |
+| Sharpe | 0.50 | 0.50 | 0.54 | 0.61 |
 | MaxDD | −15.0% | −14.7% | −8.2% | −7.1% |
 | vol-of-vol (63-day) | 0.318 | 0.319 | 0.224 | 0.195 |
 | gross leverage | 0.95 | 0.85 | 0.89 | 0.80 |
 | turnover / yr | 0.90 | 0.75 | 0.83 | 0.67 |
-| t-stat of return difference vs EWMA book | — | −1.40 | — | −0.14 |
+| t-stat of return difference vs EWMA book | — | −1.39 | — | −0.13 |
 | sleeve miss (see §6) | 0.37 | 0.34 | 0.32 | 0.29 |
 
 ## 6. Diagnostics
@@ -158,8 +160,8 @@ design period, and `har` once on the holdout.
 Not accepted. The rule had two parts, both required on the holdout. The forecast part
 failed: `har` beat EWMA by the same 19% as in design, but with a Diebold–Mariano t of
 1.63 against a bar of 2. The sizing part passed as written (vol-of-vol 0.195 vs 0.224,
-Sharpe 0.61 vs 0.55), but that is weak evidence: the two books' returns are statistically
-indistinguishable (t = −0.14) and in the design period they were identical on both
+Sharpe 0.61 vs 0.54), but that is weak evidence: the two books' returns are statistically
+indistinguishable (t = −0.13) and in the design period they were identical on both
 measures. The forecast gain is probably real — same size in both periods, every asset —
 but under four years of overlapping 21-day labels do not prove it, and a monthly position
 size does not need it.

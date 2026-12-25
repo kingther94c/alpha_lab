@@ -13,6 +13,26 @@
 
 ---
 
+> **Correction, 2026-12-25.** `run_backtest` charged commission and slippage on half the notional
+> traded (it multiplied the half-sum turnover by a one-way rate), so every net figure below is too good.
+> The engine is fixed; the tables below are left as first published.
+>
+> Equal-capital target weights, and therefore what the bot trades, do not change. By year the
+> equal-capital book is +8.1% / +25.1% / −5.7% / +29.2% (2022–2025). The 2026 holdout was **not**
+> re-evaluated: its published figures (book −2.6%, S5 −17.2%) carry the same bias and are somewhat
+> worse in truth. S1 is the sleeve most changed: its levered use in the risk-budget books rests on a
+> Sharpe half as large as published. The status was not re-decided here.
+>
+> | 2022-04 → 2025-12, excess of cash | published engine | full costs |
+> |---|---|---|
+> | equal-capital book (v3.1) — Sharpe / CAGR / MaxDD | 1.10 / 17.0% / −12.4% | **0.94 / 14.2% / −13.2%** |
+> | risk-budget, 10% vol target — Sharpe / CAGR / MaxDD | 1.51 / 17.9% / −16.7% | 1.17 / 13.6% / −18.1% |
+> | S1 carry — Sharpe | 3.81 | 1.88 |
+> | S2 trend — Sharpe | 0.67 | 0.64 |
+> | S3 xsmom — Sharpe | 0.47 | 0.33 |
+> | S4 fundcontra — Sharpe | 0.57 | 0.47 |
+> | S5 macro (vol-targeted) — Sharpe | 0.36 | 0.32 |
+
 ## 0. v3.1 update (2026-06-07) — S5 macro sleeve vol-target fix
 
 **What changed.** The 2026 holdout exposed S5 (macro credit-gate) as the book's weak point: it was

@@ -7,6 +7,15 @@
 **Notebook**: [40_regime_tod_pnl_ml.ipynb](../../../notebooks/90_crypto_intraday/40_regime_tod_pnl_ml.ipynb)
 **ML follow-up script**: `reports/_p5_ml_fix.py` (gitignored convenience)
 
+> **Correction, 2026-12-25.** `run_backtest` charged commission and slippage on half the notional
+> traded (it multiplied the half-sum turnover by a one-way rate), so every net figure below is too good.
+> The engine is fixed; the tables below are left as first published.
+>
+> Rerun with full costs, `perp_stress` Sharpe in bear 2022Q1 / chop 2023H1 / bull 2024H1:
+> `funding_contrarian` 0.36 / 1.51 / 0.65 (published 0.73 / 2.16 / 1.12) — still positive in all
+> three, by less; `funding_momentum` −3.37 / 1.74 / 1.55 (unchanged in substance). The other four stay
+> negative everywhere.
+
 ## Mission
 
 Address the four open questions left by FINAL v1:

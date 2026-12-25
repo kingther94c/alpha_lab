@@ -7,6 +7,13 @@
 **Notebook**: [30_ml.ipynb](../../../notebooks/90_crypto_intraday/30_ml.ipynb)
 **Baseline**: P2's `funding_momentum` at perp_stress (net +0.4082, Sharpe 1.5564)
 
+> **Correction, 2026-12-25.** `run_backtest` charged commission and slippage on half the notional
+> traded (it multiplied the half-sum turnover by a one-way rate), so every net figure below is too good.
+> The engine is fixed; the tables below are left as first published.
+>
+> Rerun with full costs: verdict unchanged. Net at `perp_stress`: logistic −43.9%, ridge −41.8%,
+> LightGBM −64.8%.
+
 ## Research question
 
 Train logistic regression, ridge regression, and LightGBM on the leak-safe feature catalog (19 features per symbol — multi-window returns, realized vol, volume z-score, MA / breakout / ATR / RSI / MACD / Bollinger / Donchian, time-of-day, funding-z/cum/level). Use walk-forward expanding CV with `Standardizer` fit on train only. Convert OOS predictions to weights, backtest with stress costs.

@@ -9,6 +9,14 @@
 
 ---
 
+> **Correction, 2026-12-25.** `run_backtest` charged commission and slippage on half the notional
+> traded (it multiplied the half-sum turnover by a one-way rate), so every net figure below is too good.
+> The engine is fixed; the tables below are left as first published.
+>
+> Verdict unchanged. See the notes in P1, P2, P3 and P5 for the rerun figures; the largest change to a
+> surviving signal is `funding_contrarian`, whose test-window net return at stress costs falls from
+> +15.0% to +7.6%.
+
 ## 0. v2 executive summary (P5 follow-up)
 
 **Question revisited**: Same question, three regime windows: mild-bear (2022-Q1), strong-bull (2023-H1 was *labeled* chop but is actually bull recovery — BTC +84%), bull (2024-H1).
@@ -186,7 +194,7 @@ None — every feature in the module is constructed with backward-looking rollin
 
 - Signals lagged by 1 bar internally (`held = tgt.shift(1)`).
 - Per-symbol slippage supported (dict-form `slippage_bps={SYMBOL: bps}`); falls back to scalar.
-- Cost = turnover × (commission + slippage) / 10,000.
+- Cost = notional traded (sum of |Δw|, twice the reported turnover) × (commission + slippage) / 10,000.
 - Funding cost applied at the bar containing each funding event (8h cadence on perp); long pays positive rate, short receives.
 - Returns: gross / net / cost / funding_cost reported separately.
 

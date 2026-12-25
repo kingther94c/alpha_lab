@@ -8,6 +8,18 @@
 **Supersedes**: extends P2/P5 — the first *market-neutral* crypto strategy in this engagement
 **Skills used**: `idea-generation` (return-source map → flow/carry vein), `auditing-for-leakage`
 
+> **Correction, 2026-12-25.** `run_backtest` charged commission and slippage on half the notional
+> traded (it multiplied the half-sum turnover by a one-way rate), so every net figure below is too good.
+> The engine is fixed; the tables below are left as first published.
+>
+> Rerun with full costs, before financing: net +13.0% over 2022–2025 (published +15.7%), Sharpe 3.06
+> (3.75), trading cost 4.7% (2.3%). **2022 turns negative** (−0.6%, Sharpe −0.7), so "positive in
+> every regime" no longer holds even before financing. After full financing (scenario B of §6b) the
+> four-year net is roughly +4% rather than +6.9%. The threshold and smoothing variants that trade more
+> suffer more: `thr=5e-05` goes from +6.9% to −1.2%, 72h smoothing from +11.7% to +5.1%, so
+> "cost-insensitive" in §7 is too strong. The status was not re-decided here; the edge is thinner than
+> this record says.
+
 ## 0. Why this exists — the v1 lesson
 
 P0–P5 concluded **MONITOR, nothing deployable**. The single lesson: every "edge" was either

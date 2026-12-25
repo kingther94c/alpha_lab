@@ -19,6 +19,15 @@
 
 ---
 
+> **Correction, 2026-12-25.** `run_backtest` charged commission and slippage on half the notional
+> traded (it multiplied the half-sum turnover by a one-way rate), so every net figure below is too good.
+> The engine is fixed; the tables below are left as first published.
+>
+> Rerun with full costs and calendar-day cost of cash on today's disclosure data: excess Sharpe −0.31,
+> against 0.12 when this was written. Most of the change is upstream, not the engine: the public
+> disclosure feed has been revised since June, and the original code on today's data gives −0.18.
+> Verdict unchanged (`reject`). The KRUZ ETF now trades as GOP.
+
 ## 1. Research question
 
 Is there an extractable, **tradable** signal in US congressional STOCK-Act disclosures (PTRs) once the

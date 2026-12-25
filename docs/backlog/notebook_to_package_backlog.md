@@ -95,9 +95,6 @@ not refactor unprompted.
    by open time and resampled right-closed, so the 1h bar labelled 09:00 closes at 09:01.
    Consistent across signals and returns (no lookahead in P&L), but the bars are not the
    exchange's native candles. All P1–P5 numbers were produced this way.
-9. **`10_strategy_research/10_dual_momentum_gem.ipynb` fails on pandas 3.** `idxmax(axis=1)`
-   now raises on the all-NaN rows of the 12-month burn-in ("Encountered all NA values").
-   Seen 2026-12-25 on pandas 3.1; other notebooks were not swept for pandas-3 breakage.
 
 ---
 

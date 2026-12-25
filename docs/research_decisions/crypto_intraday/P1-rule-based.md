@@ -7,6 +7,14 @@
 **Notebook**: [11_rule_based.ipynb](../../../notebooks/90_crypto_intraday/11_rule_based.ipynb)
 **Builds on**: [P1-horizon-discovery](./P1-horizon-discovery.md)
 
+> **Correction, 2026-12-25.** `run_backtest` charged commission and slippage on half the notional
+> traded (it multiplied the half-sum turnover by a one-way rate), so every net figure below is too good.
+> The engine is fixed; the tables below are left as first published.
+>
+> Rerun with full costs: every verdict stands, only more so — net total return is −85% to −100% at
+> `perp_base` and −93% to −100% at `perp_stress`. Cost-drag figures double; gross figures are
+> unchanged.
+
 ## Research question
 
 Among canonical rule-based strategy families — mean-reversion (RSI, Bollinger %B, distance-from-MA, short-term reversal), breakout (Bollinger, Donchian), trend (MA crossover, MACD), and volume-shock — do any survive realistic costs (`perp_base`, `perp_stress`) on Binance BTCUSDT / ETHUSDT perp at 5m sampling over Q1+Q2 2024?

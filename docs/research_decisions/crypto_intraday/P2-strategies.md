@@ -7,6 +7,14 @@
 **Notebook**: [20_p2_strategies.ipynb](../../../notebooks/90_crypto_intraday/20_p2_strategies.ipynb)
 **Supersedes**: P1-rule-based (extends with perp-specific + cross-asset families)
 
+> **Correction, 2026-12-25.** `run_backtest` charged commission and slippage on half the notional
+> traded (it multiplied the half-sum turnover by a one-way rate), so every net figure below is too good.
+> The engine is fixed; the tables below are left as first published.
+>
+> Rerun with full costs: every verdict stands. At `perp_stress`, `funding_momentum` is unchanged
+> (+40.8%, Sharpe 1.55 — it hardly trades), `funding_contrarian` falls from +15.0% to +7.6% (Sharpe
+> 1.12 to 0.65), and all others lose 25% to 67%.
+
 ## Research questions
 
 1. Can the best P1 gross signal (`volume_shock_continuation`, Sharpe 1.11 zero-cost) survive realistic costs once we resample to 1h (cuts turnover ~12× vs 5m)?

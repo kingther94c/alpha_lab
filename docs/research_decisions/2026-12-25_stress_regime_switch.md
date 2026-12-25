@@ -87,32 +87,34 @@ Design period only, daily data, 2001-01-29 → 2022-09-30.
 | `logit_all` | 0.156 | −10.3% | −3.89 | 7 of 22 | 0.62 |
 | `lgbm` | 0.159 | −12.2% | −3.62 | 2 of 22 | 0.61 |
 
-Rule: beat `logit_vol` with DM t > 2 and in ≥ 60% of years. None passed; all three are
-significantly worse.
+Rule: beat `logit_vol` with DM t > 2 and in ≥ 60% of years. None passed; each is significantly
+worse than `logit_vol` on Brier.
 
 **Switches, excess of cash, net of costs**
 
 | | CAGR | AnnVol | Sharpe | MaxDD | avg exposure | timing / yr | timing t |
 |---|---|---|---|---|---|---|---|
 | buy and hold | 5.2% | 19.6% | 0.36 | −56.2% | 1.00 | — | — |
-| 200-day switch | 5.7% | 11.0% | 0.56 | −20.4% | 0.72 | +1.1% | 0.51 |
-| 10% volatility target | 4.0% | 10.2% | 0.44 | −28.0% | 0.71 | −0.5% | −0.41 |
-| `1 − p`, `logit_vol` | 4.6% | 13.2% | 0.41 | −37.0% | 0.82 | −0.4% | −0.39 |
-| `1 − p`, `logit_price` | 4.1% | 12.9% | 0.37 | −36.5% | 0.79 | −0.7% | −0.80 |
-| `1 − p`, `logit_all` | 3.6% | 13.4% | 0.33 | −37.8% | 0.80 | −1.2% | −1.23 |
-| `1 − p`, `lgbm` | 3.9% | 15.1% | 0.33 | −45.1% | 0.84 | −0.9% | −1.57 |
+| 200-day switch | 5.7% | 11.0% | 0.56 | −20.5% | 0.72 | +1.1% | 0.49 |
+| 10% volatility target | 4.0% | 10.2% | 0.43 | −28.1% | 0.71 | −0.5% | −0.44 |
+| `1 − p`, `logit_vol` | 4.6% | 13.2% | 0.41 | −37.0% | 0.82 | −0.4% | −0.41 |
+| `1 − p`, `logit_price` | 4.1% | 12.9% | 0.37 | −36.5% | 0.79 | −0.7% | −0.82 |
+| `1 − p`, `logit_all` | 3.5% | 13.4% | 0.33 | −37.8% | 0.80 | −1.2% | −1.25 |
+| `1 − p`, `lgbm` | 3.9% | 15.1% | 0.33 | −45.1% | 0.84 | −0.9% | −1.63 |
 
 `timing` is the switch's return minus its average exposure times buy-and-hold's.
 
 ## 6. Diagnostics
 
-- **The more inputs, the worse.** Brier and AUC both deteriorate from one feature to
-  eight to thirteen to a tree model. The extra features fit the previous bear market.
+- **The more inputs, the worse the point estimate.** Brier and AUC deteriorate from one
+  feature to eight to thirteen to a tree model. Each model is significantly worse than
+  volatility alone on Brier; the last step (`logit_all` → `lgbm`) is not significant on its
+  own (t about −0.5), and the AUC differences were not tested.
 - **Volatility alone is a real forecast:** 8% better than the base rate (t = 2.4), AUC
   0.70. The base rate's AUC is below 0.5, probably because an expanding mean is highest
   just after a crisis, when the next one is furthest away.
-- **By year:** the richer models lose most in the first year after a regime change
-  (2003, 2009–2010, 2012) and gain little inside the crises themselves.
+- **By year:** no clean pattern. `logit_all` loses most in 2003 and 2002, `lgbm` in 2002 and
+  2003 — a year inside a bear market and the year after it — and both are worse than volatility alone in 2008.
 - **No switch has positive timing except the 200-day rule, and that one is not
   significant.** The probability switches raise Sharpe slightly the way a volatility
   target does — by holding less when volatility is high — and give up return doing it.
@@ -144,15 +146,13 @@ design period only.
 - **The label is mostly a volatility label.** A 5% drawdown within a month is likelier
   when daily moves are larger, whatever their direction — which is why volatility alone
   does the job and why acting on it is a volatility target by another name.
-- **Calibration drift.** The by-year losses suggest a model fitted through a crisis
-  keeps its probabilities high into the recovery.
 
 ## 9. Decision
 
 Rejected. No candidate passed the pre-registered rule, so the holdout stayed locked.
 Trend, drawdown, implied volatility, the term spread and credit spreads added nothing to
-a one-variable volatility model out of sample — each addition made the forecast
-significantly worse — and even the baseline's probability earns no timing return as a
+a one-variable volatility model out of sample — each richer model was significantly
+worse than volatility alone — and even the baseline's probability earns no timing return as a
 switch. What it does for a portfolio, a volatility target already does.
 
 **Status:** `reject`
