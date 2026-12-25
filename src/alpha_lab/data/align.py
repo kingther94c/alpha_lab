@@ -32,6 +32,27 @@ def align_prices(
     return aligned
 
 
+_OHLCV_AGG = {
+    "open": "first", "high": "max", "low": "min", "close": "last",
+    "volume": "sum", "quote_volume": "sum", "n_trades": "sum", "taker_buy_base": "sum",
+}
+
+
+def resample_ohlcv(df: pd.DataFrame, freq: str) -> pd.DataFrame:
+    """Downsample an OHLCV frame to ``freq`` bars, right-closed and right-labelled.
+
+    The bar labelled ``t`` aggregates source rows stamped in ``(t - freq, t]``. Source
+    rows are stamped by **open time** (the Binance loader's convention), so that bar
+    ends with the source bar that *opens* at ``t`` — its close is the price one source
+    bar after ``t``. Every coarse bar is offset the same way, so signals and returns
+    stay consistent, but the bars are not the exchange's native ``freq`` candles.
+
+    Columns absent from ``df`` are skipped; empty bars are dropped.
+    """
+    agg = {c: how for c, how in _OHLCV_AGG.items() if c in df.columns}
+    return df.resample(freq, label="right", closed="right").agg(agg).dropna(how="all")
+
+
 def forward_returns(returns: Frame, horizon: int = 1) -> Frame:
     """Forward-looking cumulative returns over the next *horizon* periods.
 

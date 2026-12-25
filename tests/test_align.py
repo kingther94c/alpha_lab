@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from alpha_lab.data.align import align_prices, forward_returns
+from alpha_lab.data.align import align_prices, forward_returns, resample_ohlcv
 
 
 def test_forward_returns_horizon_1_is_next_period():
@@ -51,3 +51,19 @@ def test_align_prices_none_method_leaves_gaps():
     calendar = pd.to_datetime(["2024-01-02", "2024-01-03", "2024-01-04"])
     aligned = align_prices(prices, calendar, method="none")
     assert np.isnan(aligned.loc["2024-01-03", "A"])
+
+
+def test_resample_ohlcv_is_right_closed_on_open_time_stamps():
+    # 1-minute bars stamped by open time, 00:00 .. 02:00 inclusive.
+    idx = pd.date_range("2024-01-01 00:00", periods=121, freq="1min", tz="UTC")
+    n = np.arange(121, dtype=float)
+    df = pd.DataFrame(
+        {"open": n, "high": n + 0.5, "low": n - 0.5, "close": n + 0.25, "volume": 1.0}, index=idx
+    )
+    out = resample_ohlcv(df, "1h")
+    assert list(out.index) == list(pd.date_range("2024-01-01 00:00", periods=3, freq="1h", tz="UTC"))
+    bar = out.loc["2024-01-01 01:00"]
+    # (00:00, 01:00] in open-time stamps = source bars 1..60: ends with the bar that opens at 01:00.
+    assert (bar["open"], bar["close"], bar["volume"]) == (1.0, 60.25, 60.0)
+    assert (bar["high"], bar["low"]) == (60.5, 0.5)
+    assert list(out.columns) == ["open", "high", "low", "close", "volume"]  # absent columns skipped

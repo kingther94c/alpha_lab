@@ -1,10 +1,11 @@
-"""Backtesting placeholder.
+"""Backtest engine — framework-agnostic, vectorized pandas/numpy.
 
-Intent: keep the architecture framework-agnostic. A minimal vectorized
-backtest engine (pandas/numpy) should live here first. Backtrader integration
-is optional — add a separate submodule if/when needed.
+- ``vector.py``: ``run_backtest`` — target weights + prices -> ``BacktestResult``. Lags weights
+  one bar; nets commission, slippage, perp funding and (with ``cash_rate``) the cost of cash.
+- ``costs.py``: named cost scenarios (zero / base / stress) read from a config block.
+- ``metrics.py``: ``summary`` (CAGR, vol, Sharpe, Sortino, max DD, Calmar, hit rate) and
+  ``monthly_table``.
+- ``bt_engine.py``: optional Backtrader cross-check of the vector engine.
 
-TODO:
-- ``vector.py``: rebalance-by-schedule engine taking signals + prices + costs
-- ``metrics.py``: summary stats (CAGR, vol, Sharpe, max DD, hit rate, turnover)
+Strategies live in :mod:`alpha_lab.strategies`; this package does not import them.
 """
