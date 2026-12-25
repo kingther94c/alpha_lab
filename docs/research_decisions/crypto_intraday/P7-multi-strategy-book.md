@@ -163,8 +163,8 @@ the driver. Over the full cycle the book beats BTC on **both** return and drawdo
 - [x] **Cost of cash charged** — financing on gross-long notional netted; edge beats the risk-free hurdle.
 - [x] Gross-vs-net shown per sleeve — costs roughly halve the higher-turnover sleeves (S3, S4) but leave them net-positive.
 - [x] Correlation/robustness of the *combination* — three weighting schemes all ≈ Sharpe 1.1.
-- [ ] Block-bootstrap SE on the combined Sharpe — **not yet run** (next step).
-- [ ] Neighbouring-parameter sweep (MA length, z thresholds, formation horizon) — partial; the menu compared variants but no full grid.
+- [x] Block-bootstrap interval on the combined Sharpe — done 2026-12-25 on full costs: 0.94, 95% interval 0.02–1.89, borderline (§9).
+- [x] Neighbouring-parameter sweep — done 2026-12-25, **not robust**: median Sharpe 0.54 over 75,000 combinations (§9).
 - [x] Survivorship — fixed 4-symbol universe, all live for the full window.
 
 ## 8. Failure modes
@@ -197,12 +197,31 @@ the correction. What has to be settled before this can be monitored again:
 The strategy code and its weights are unchanged. The demo bot can keep running to test the execution
 leg; its results are not evidence for the strategy, and this status does not support trading it live.
 
+**Item 1 done, 2026-12-25 — P7 stays `needs_revision`.** Notebook `70_p7_robustness.ipynb`; the rule was
+committed before the first run (`fa28ba2`). In-sample, 2022-04 → 2025-12, full costs, no 2026 data.
+
+| check | bar | result | |
+|---|---|---|---|
+| 95% interval of the Sharpe (0.94) | excludes zero, 21- and 63-day blocks | 0.05–1.88 and 0.02–1.89 | passes, barely |
+| median over 75,000 parameter combinations | ≥ 75% of the published setting's | 0.54, 57% | **fails** |
+| rank of the published settings | ≤ 90th percentile | 92nd | **fails** |
+
+- The interval is borderline: with 63-day blocks its lower end falls below zero for 7 of 10 other random
+  seeds, and the Newey–West t is 1.89.
+- 95% of combinations are positive, so the book is probably worth something, but nearer Sharpe 0.5 than
+  0.9. The trend, momentum and funding-contrarian settings carry the sensitivity; carry and macro do not.
+- For item 2: without S3 the book has Sharpe 0.98 and a −16% drawdown (with it 0.94 and −13%). S1 adds 0.01
+  to the equal-capital Sharpe and loses money at twice the assumed slippage.
+- No setting is changed: picking better ones from the grid would repeat the problem it shows. At a true
+  Sharpe near 0.54, a t-stat of 2 needs about 14 years of data, so further backtests on this sample
+  cannot settle it.
+
 ## 10. Next steps
 
 - Lift the five sleeve constructors from the notebook into `src/alpha_lab/backtest/` (backlog) — they are currently inline.
 - ~~swap S5's HYG proxy for FRED `BAA10Y`~~ — **closed (v3.1, §0):** BAA10Y & HYG/LQD tested, no improvement; adopted **vol-targeting** instead. Replace the rf fallback with vintage FRED DTB3 once the endpoint is reliable (still open).
 - **Add a positive non-beta sleeve** — the v3.1 book *defends* a crypto bear but doesn't *profit* in one; a sleeve that is genuinely positive in a crypto-led selloff (e.g. a short-bias/trend-on-credit or a vol/dispersion harvester) is the highest-value next idea.
-- Block-bootstrap the combined Sharpe and run a parameter-stability grid on the four tunable sleeves.
+- ~~Block-bootstrap the combined Sharpe and run a parameter-stability grid~~ — done 2026-12-25 (§9).
 - Build the real collateral-yield model for the carry leg (P6 scenario C) so S1's risk-budget leverage is justified.
 - Add to the monitoring set; revisit weighting (the risk-budget leverage on carry is the main live-trading judgment call).
 

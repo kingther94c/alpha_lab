@@ -29,7 +29,8 @@ What the research so far says about where to aim (`docs/research_decisions/`):
 - Intraday (5m / 1h) technical and ML signals on BTC/ETH — killed by costs.
 - Congressional flow expressed through sector ETFs — no edge.
 - The daily five-sleeve crypto book — the only thing that reached paper trading; back to
-  `needs_revision` now that costs are charged in full (as is its carry sleeve, P6).
+  `needs_revision` now that costs are charged in full (as is its carry sleeve, P6). Its in-sample
+  Sharpe of 0.94 leans on the chosen settings: the median over their neighbourhood is 0.54.
 - Forecasting ETF volatility with HAR instead of EWMA — a real but small gain, worth
   nothing for a monthly position size (parked).
 - Ranking 38 ETFs month by month with a fitted model — no better than 12-1 momentum,
