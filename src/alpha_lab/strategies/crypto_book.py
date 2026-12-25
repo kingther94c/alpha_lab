@@ -42,6 +42,20 @@ SLEEVE_SOURCE = {
 }
 
 
+@dataclass(frozen=True)
+class BookParams:
+    """Signal settings of the five sleeves (windows in days). The defaults ARE the strategy: live
+    execution and every reported number use them. Other values are for sensitivity checks only."""
+
+    carry_window: int = 7
+    trend_window: int = 50
+    xsmom_window: int = 30
+    fund_window: int = 30
+    fund_enter: float = 1.0
+    fund_exit: float = 0.3
+    macro_window: int = 50
+
+
 def banded(z: pd.Series, enter: float, exit_: float) -> pd.Series:
     """Hysteresis position in {-1,0,+1} for a reversion signal (cuts turnover)."""
     raw = pd.Series(
@@ -123,40 +137,41 @@ def load_book_data(start: str, end: str, *, allow_holdout: bool = False,
 # --------------------------------------------------------------------------------------
 # Sleeve weight frames (the strategy itself)
 # --------------------------------------------------------------------------------------
-def sleeve_weights(bd: BookData) -> dict[str, tuple[pd.DataFrame, list[str], bool]]:
+def sleeve_weights(bd: BookData, p: BookParams = BookParams()) -> dict[str, tuple[pd.DataFrame, list[str], bool]]:
     """Return {name: (weight_frame, price_cols, use_funding)} for the five sleeves."""
     grid, perp, spot, df_fund, hyg = bd.grid, bd.perp_close, bd.spot_close, bd.df_fund, bd.hyg
     out: dict[str, tuple[pd.DataFrame, list[str], bool]] = {}
 
-    # S1 carry — long spot / short perp when 7d funding > 0 (market-neutral)
-    act = (df_fund.rolling(7).mean() > 0).astype(float)
+    # S1 carry — long spot / short perp when trailing (7d) funding > 0 (market-neutral)
+    act = (df_fund.rolling(p.carry_window).mean() > 0).astype(float)
     w1 = pd.DataFrame(0.0, index=grid, columns=["BTC.s", "ETH.s", "BTC.p", "ETH.p"])
     for c in ["BTC", "ETH"]:
         w1[f"{c}.s"], w1[f"{c}.p"] = 0.25 * act[f"{c}.p"], -0.25 * act[f"{c}.p"]
     out["S1_carry"] = (w1, ["BTC.s", "ETH.s", "BTC.p", "ETH.p"], True)
 
     # S2 trend — BTC/ETH perp long>50dMA / short<50dMA
-    sma = perp[["BTC.p", "ETH.p"]].rolling(50).mean()
+    sma = perp[["BTC.p", "ETH.p"]].rolling(p.trend_window).mean()
     w2 = 0.5 * (2 * (perp[["BTC.p", "ETH.p"]] > sma).astype(float) - 1)
     out["S2_trend"] = (w2, ["BTC.p", "ETH.p"], True)
 
     # S3 xsmom — long top2 / short bot2 of 4 perps by 30d return (market-neutral)
-    ret30 = perp / perp.shift(30) - 1
-    rk = ret30.rank(axis=1)
+    trailing = perp / perp.shift(p.xsmom_window) - 1
+    rk = trailing.rank(axis=1)
     w3 = (rk.sub(rk.mean(axis=1), axis=0)) / 3.0
     out["S3_xsmom"] = (w3, ["BTC.p", "ETH.p", "SOL.p", "BNB.p"], True)
 
     # S4 fundcontra — banded fade of funding z-extremes
     w4 = pd.DataFrame(0.0, index=grid, columns=["BTC.p", "ETH.p"])
     for c in ["BTC.p", "ETH.p"]:
-        z = (df_fund[c] - df_fund[c].rolling(30).mean()) / df_fund[c].rolling(30).std()
-        w4[c] = 0.5 * banded(z, 1.0, 0.3)
+        roll = df_fund[c].rolling(p.fund_window)
+        z = (df_fund[c] - roll.mean()) / roll.std()
+        w4[c] = 0.5 * banded(z, p.fund_enter, p.fund_exit)
     out["S4_fundcontra"] = (w4, ["BTC.p", "ETH.p"], True)
 
     # S5 macro — long BTC/ETH spot when HYG credit regime risk-on, position vol-targeted to
     # ~S5_VOLTGT/yr (leverage-capped) so this once-hottest, long-beta sleeve can't dominate the
     # book's drawdown when the slow credit gate misses a crypto-led drop (the 2026 fix).
-    ro = (hyg.shift(1) > hyg.shift(1).rolling(50).mean()).astype(float)
+    ro = (hyg.shift(1) > hyg.shift(1).rolling(p.macro_window).mean()).astype(float)
     proxy = (0.5 * spot[["BTC.s", "ETH.s"]].pct_change()).sum(axis=1)        # 0.5/0.5 long-crypto pnl
     svol = proxy.rolling(S5_VOLWIN).std().shift(1) * np.sqrt(BARS)           # trailing realized vol (leak-safe)
     scale = (S5_VOLTGT / svol).clip(upper=S5_LEVCAP).fillna(0.0)
@@ -177,10 +192,10 @@ def _bt(bd: BookData, w: pd.DataFrame, cols: list[str], use_funding: bool):
                         cash_rate=bd.rf_daily, bars_per_year=BARS)
 
 
-def backtest_book(bd: BookData):
+def backtest_book(bd: BookData, p: BookParams = BookParams()):
     """Run all five sleeves. Returns (R, results, diag) where R is the excess-return
     DataFrame, results the per-sleeve BacktestResult, diag a metadata dict."""
-    sw = sleeve_weights(bd)
+    sw = sleeve_weights(bd, p)
     R, results, diag = {}, {}, {}
     for name, (w, cols, uf) in sw.items():
         res = _bt(bd, w, cols, uf)
