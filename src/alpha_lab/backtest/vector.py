@@ -14,6 +14,14 @@ with one column per symbol matching ``prices``. Each funding event is
 charged at the bar in ``prices.index`` that contains it: long pays a positive
 rate, short receives. The funding cost is reported separately and netted off
 in ``returns``.
+
+Cost of cash
+------------
+Pass ``cash_rate`` (the per-bar risk-free rate) and the financing of the capital
+the book ties up is charged too: ``cash_rate × gross-long held weight``, reported
+as ``financing_costs`` and netted off in ``returns`` — so ``returns`` is then
+*excess of cash*. A flat book pays nothing; shorts are not credited. Without
+``cash_rate`` no financing is charged and "net" is only net of trading frictions.
 """
 
 from __future__ import annotations
@@ -33,11 +41,14 @@ class BacktestResult:
 
     weights: pd.DataFrame       # lagged weights actually held each period
     asset_returns: pd.DataFrame
-    returns: pd.Series          # net portfolio returns (after costs + funding)
+    returns: pd.Series          # net portfolio returns (after costs + funding + financing)
     gross_returns: pd.Series
     turnover: pd.Series         # per-period one-way turnover (half-sum of |Δw|)
     costs: pd.Series            # commission + slippage drag, per period (fraction)
     funding_costs: pd.Series = field(
+        default_factory=lambda: pd.Series(dtype="float64")
+    )
+    financing_costs: pd.Series = field(   # cost of cash; all zero unless cash_rate was given
         default_factory=lambda: pd.Series(dtype="float64")
     )
     meta: dict = field(default_factory=dict)
@@ -76,6 +87,19 @@ def _bucket_funding_to_bars(
     return grouped.reindex(prices_index)
 
 
+def financing_cost(held: pd.DataFrame, cash_rate: pd.Series | float) -> pd.Series:
+    """Per-period cost of cash for a held-weight panel: ``cash_rate × gross-long weight``.
+
+    ``cash_rate`` is the per-period risk-free rate at the frequency of ``held.index`` (a
+    Series is aligned to it; missing periods charge nothing). Only long exposure is
+    financed — the repo's convention, slightly harsh on a self-funding long/short book.
+    """
+    long_gross = held.clip(lower=0).sum(axis=1)
+    if isinstance(cash_rate, pd.Series):
+        cash_rate = cash_rate.reindex(held.index).fillna(0.0)
+    return cash_rate * long_gross
+
+
 def run_backtest(
     signals: pd.DataFrame,
     prices: pd.DataFrame,
@@ -85,6 +109,7 @@ def run_backtest(
     slippage_bps: float | dict[str, float] = 2.0,
     funding: pd.DataFrame | None = None,
     funding_basis: Literal["held"] = "held",
+    cash_rate: pd.Series | float | None = None,
     bars_per_year: int = 252,
 ) -> BacktestResult:
     """Run a vectorized signal backtest.
@@ -106,6 +131,10 @@ def run_backtest(
     funding_basis : how to charge funding. ``"held"`` (default) = current
         held weight × rate; positive rate is a cost for longs and credit
         for shorts.
+    cash_rate : optional per-bar risk-free rate (Series on ``prices.index`` or a
+        constant), e.g. the daily 3M T-bill rate. When given, financing of the
+        gross-long held weight is charged (see :func:`financing_cost`) and
+        ``returns`` is excess of cash. ``None`` (default) charges nothing.
     bars_per_year : annualization base for downstream metric callers; stored
         in ``BacktestResult.meta``. Use 252 (daily), 365 * 24 * 12 (5min),
         365 * 24 * 60 (1min), etc.
@@ -157,12 +186,19 @@ def run_backtest(
     else:
         funding_cost = pd.Series(0.0, index=prices.index)
 
-    net = gross - cost - funding_cost
+    # Cost of cash on the capital the book ties up (zero when no cash_rate is given).
+    if cash_rate is not None:
+        financing = financing_cost(held, cash_rate)
+    else:
+        financing = pd.Series(0.0, index=prices.index)
+
+    net = gross - cost - funding_cost - financing
 
     meta = {
         "bars_per_year": bars_per_year,
         "funding_basis": funding_basis,
         "has_funding": funding is not None and not funding.empty,
+        "has_financing": cash_rate is not None,
     }
 
     return BacktestResult(
@@ -173,5 +209,6 @@ def run_backtest(
         turnover=turn,
         costs=cost,
         funding_costs=funding_cost,
+        financing_costs=financing,
         meta=meta,
     )

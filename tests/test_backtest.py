@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from alpha_lab.backtest.vector import run_backtest
+from alpha_lab.backtest.vector import financing_cost, run_backtest
 
 
 def _constant_prices(daily_ret: float, n: int = 250, cols: list[str] | None = None) -> pd.DataFrame:
@@ -72,3 +72,28 @@ def test_equity_curve_property():
     eq = res.equity
     assert eq.iloc[0] == pytest.approx(1.0)
     assert eq.iloc[-1] > 1.0
+
+
+def test_cash_rate_charges_financing_on_gross_long_only():
+    prices = _constant_prices(0.001, n=40, cols=["A", "B"])
+    # Dollar-neutral: long 1.0 A, short 1.0 B. Only the long leg is financed.
+    signals = pd.DataFrame({"A": 1.0, "B": -1.0}, index=prices.index)
+    rf = 0.0002
+    plain = run_backtest(signals, prices, costs_bps=0.0, slippage_bps=0.0)
+    funded = run_backtest(signals, prices, costs_bps=0.0, slippage_bps=0.0, cash_rate=rf)
+    assert plain.financing_costs.abs().sum() == 0.0 and not plain.meta["has_financing"]
+    assert funded.financing_costs.iloc[0] == 0.0          # nothing held on day 0 (lag)
+    assert funded.financing_costs.iloc[1:].eq(rf).all()   # rf x 1.0 gross long, shorts not credited
+    pd.testing.assert_series_equal(funded.returns, plain.returns - funded.financing_costs)
+
+
+def test_cash_rate_series_is_aligned_and_flat_book_pays_nothing():
+    prices = _constant_prices(0.0, n=30)
+    signals = pd.DataFrame(0.0, index=prices.index, columns=prices.columns)
+    signals.iloc[10:20] = 0.5
+    rf = pd.Series(0.0001, index=prices.index[5:25])       # shorter than the price index
+    res = run_backtest(signals, prices, costs_bps=0.0, slippage_bps=0.0, cash_rate=rf)
+    expected = pd.Series(0.0, index=prices.index)
+    expected.iloc[11:21] = 0.5 * 0.0001                    # held = target lagged one bar
+    pd.testing.assert_series_equal(res.financing_costs, expected, check_names=False)
+    pd.testing.assert_series_equal(financing_cost(res.weights, rf), res.financing_costs)
