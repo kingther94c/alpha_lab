@@ -120,7 +120,7 @@ In a markdown cell, document:
 ```python
 returns = simple_returns(prices)
 
-monthly = prices.resample("ME").last()
+monthly = period_end_prices(prices, "ME")     # alpha_lab.data.calendars; labelled with the last trading day
 momentum = monthly.shift(SKIP_MONTHS) / monthly.shift(LOOKBACK_MONTHS + SKIP_MONTHS) - 1
 ```
 

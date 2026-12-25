@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from alpha_lab.data.calendars import rebalance_dates
 from alpha_lab.strategies.country_momentum import (
     country_momentum_signal,
     country_momentum_weights,
@@ -14,7 +15,7 @@ def test_country_momentum_signal_uses_12_minus_1_month_return():
 
     signal = country_momentum_signal(prices, lookback_months=12, skip_months=1)
 
-    monthly = prices.resample("ME").last()
+    monthly = prices.loc[rebalance_dates(idx, "ME")]          # last trading day, also when a month ends on a weekend
     expected = monthly.shift(1) / monthly.shift(12) - 1
     pd.testing.assert_frame_equal(signal, expected)
 

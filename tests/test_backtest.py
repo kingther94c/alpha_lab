@@ -97,3 +97,22 @@ def test_cash_rate_series_is_aligned_and_flat_book_pays_nothing():
     expected.iloc[11:21] = 0.5 * 0.0001                    # held = target lagged one bar
     pd.testing.assert_series_equal(res.financing_costs, expected, check_names=False)
     pd.testing.assert_series_equal(financing_cost(res.weights, rf), res.financing_costs)
+
+
+def test_one_way_cost_is_charged_on_all_notional_traded():
+    idx = pd.bdate_range("2024-01-01", periods=5)
+    prices = pd.DataFrame({"A": 100.0, "B": 100.0}, index=idx)
+    signals = pd.DataFrame({"A": [1.0, 1, 0, 0, 0], "B": [0.0, 0, 1, 1, 0]}, index=idx)
+    for slip in (6.0, {"A": 6.0, "B": 6.0}):
+        res = run_backtest(signals, prices, costs_bps=4.0, slippage_bps=slip)
+        # day 1 buys 100% (10 bps); day 3 sells A and buys B (20 bps)
+        assert res.costs.tolist() == pytest.approx([0.0, 10e-4, 0.0, 20e-4, 0.0])
+        assert res.turnover.tolist() == pytest.approx([0.0, 0.5, 0.0, 1.0, 0.0])
+
+
+def test_signal_dates_off_the_price_calendar_raise():
+    idx = pd.bdate_range("2024-02-01", "2024-07-10")
+    prices = pd.DataFrame({"A": range(100, 100 + len(idx))}, index=idx)
+    monthly = prices.resample("ME").last()                           # Mar 31 and Jun 30 2024 are Sundays
+    with pytest.raises(ValueError, match="2 signal dates"):
+        run_backtest(monthly * 0 + 1.0, prices, rebalance="ME")

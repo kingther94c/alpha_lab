@@ -1,6 +1,7 @@
 import pandas as pd
 import pytest
 
+from alpha_lab.data.calendars import rebalance_dates
 from alpha_lab.strategies.sector_momentum import (
     express_sector_views,
     sector_momentum_signal,
@@ -14,7 +15,7 @@ def test_sector_momentum_signal_uses_monthly_skip_window():
 
     signal = sector_momentum_signal(prices, lookback_months=3, skip_months=1)
 
-    monthly = prices.resample("ME").last()
+    monthly = prices.loc[rebalance_dates(idx, "ME")]          # last trading day, also when a month ends on a weekend
     expected = monthly.shift(1) / monthly.shift(3) - 1
     pd.testing.assert_frame_equal(signal, expected)
 

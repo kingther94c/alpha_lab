@@ -117,7 +117,8 @@ def run_backtest(
     Parameters
     ----------
     signals : DataFrame of target weights (index=date, cols=asset). Rows need
-        not sum to 1 — interpret as dollar exposure per unit capital.
+        not sum to 1 — interpret as dollar exposure per unit capital. Dates must be
+        on the price calendar (sparse is fine: values carry forward).
     prices : wide DataFrame of prices (same columns as ``signals``).
     rebalance : pandas offset alias (``"ME"``, ``"QE"``, ``"W-FRI"``, ...).
         ``None`` rebalances every date in ``prices.index``.
@@ -143,6 +144,13 @@ def run_backtest(
     -------
     BacktestResult
     """
+    off = signals.index.difference(prices.index)
+    off = off[(off > prices.index[0]) & (off < prices.index[-1])]
+    if len(off):
+        raise ValueError(
+            f"{len(off)} signal dates are not on the price calendar (first: {off[0]}) and would be dropped; "
+            "label signals with trading days, e.g. data.calendars.period_end_prices instead of resample('ME')"
+        )
     signals = signals.reindex(columns=prices.columns).reindex(prices.index).ffill()
 
     if rebalance is None:
@@ -159,22 +167,21 @@ def run_backtest(
     asset_rets = prices.pct_change().fillna(0.0)
     gross = (held * asset_rets).sum(axis=1)
 
-    # Turnover: half-sum of absolute weight change vs. previous day's held weights.
-    # Between rebalances held is constant, so this is only nonzero the day after
-    # each rebalance (when new target kicks in).
+    # Notional traded = sum of absolute weight changes vs. the previous day's held weights; every unit of it
+    # pays the one-way cost (rotating 100% from A to B trades 200%). Turnover is reported as the half-sum.
+    # Between rebalances held is constant, so both are only nonzero the day after each rebalance.
     prev = held.shift(1).fillna(0.0)
     delta = (held - prev).abs()
     turn = delta.sum(axis=1) / 2.0
     if isinstance(slippage_bps, dict):
-        # Per-symbol slippage: charge each symbol's one-way turnover at its own
-        # (commission + slip) bps; sum across symbols for the bar-level cost.
+        # Per-symbol slippage: each symbol's traded notional pays its own (commission + slip) bps.
         slip_vec = pd.Series(
             {c: float(slippage_bps.get(c, 0.0)) for c in held.columns}
         )
         per_symbol_bps = slip_vec + costs_bps
-        cost = (delta / 2.0 * per_symbol_bps).sum(axis=1) / 10_000.0
+        cost = (delta * per_symbol_bps).sum(axis=1) / 10_000.0
     else:
-        cost = turn * (costs_bps + slippage_bps) / 10_000.0
+        cost = delta.sum(axis=1) * (costs_bps + slippage_bps) / 10_000.0
 
     # Funding (perp). Long pays positive rate; short receives. Cost per bar =
     # sum over symbols of held_weight * funding_rate at the bar containing the

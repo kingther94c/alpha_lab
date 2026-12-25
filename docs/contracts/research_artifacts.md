@@ -221,7 +221,11 @@ The output of portfolio construction; the input to the backtest engine.
 - `returns` and `gross_returns` are simple returns (compoundable via
   `(1 + r).cumprod()`).
 - `turnover` is **one-way** (half-sum of |Δw|); a 100% portfolio swap is
-  `1.0`, not `2.0`.
+  `1.0`, not `2.0`. `costs` is charged on **all** notional traded (the full sum of |Δw|):
+  that swap at 10 bp one-way costs 20 bp.
+- Every date in `signals` that falls inside the price span must be a row of `prices`;
+  otherwise `run_backtest` raises. Use `data.calendars.period_end_prices` for month-end
+  signals — `resample("ME")` labels a month with its last calendar day, often a weekend.
 - `returns` is **excess of cash only when `cash_rate` was passed** to
   `run_backtest` (`meta["has_financing"]` says which). Financing is
   `cash_rate × gross-long held weight`; shorts are not credited.

@@ -1,6 +1,6 @@
 import pandas as pd
 
-from alpha_lab.data.calendars import rebalance_dates, trading_days
+from alpha_lab.data.calendars import period_end_prices, rebalance_dates, trading_days
 
 
 def test_trading_days_excludes_weekend():
@@ -40,3 +40,11 @@ def test_rebalance_dates_daily_returns_index():
 def test_rebalance_dates_empty_index():
     empty = pd.DatetimeIndex([])
     assert len(rebalance_dates(empty, freq="ME")) == 0
+
+
+def test_period_end_prices_are_labelled_with_trading_days():
+    idx = pd.bdate_range("2024-02-01", "2024-07-10")                # Mar, Jun 2024 end on a weekend
+    prices = pd.DataFrame({"A": range(len(idx))}, index=idx)
+    out = period_end_prices(prices)
+    assert out.index.equals(rebalance_dates(idx, "ME")) and out.index.isin(idx).all()
+    assert out["A"].tolist() == prices.resample("ME").last()["A"].tolist()

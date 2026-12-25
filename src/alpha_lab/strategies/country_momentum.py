@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from alpha_lab.data.calendars import rebalance_dates
+from alpha_lab.data.calendars import period_end_prices, rebalance_dates
 
 
 def country_momentum_signal(
@@ -12,7 +12,7 @@ def country_momentum_signal(
     skip_months: int = 1,
 ) -> pd.DataFrame:
     """Compute 12-1 style monthly total-return momentum from ETF prices."""
-    monthly = prices.resample("ME").last()
+    monthly = period_end_prices(prices, "ME")
     return monthly.shift(skip_months) / monthly.shift(lookback_months) - 1
 
 

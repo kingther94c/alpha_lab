@@ -2,6 +2,8 @@
 
 import pandas as pd
 
+from alpha_lab.data.calendars import period_end_prices
+
 UNIVERSE_COLUMNS = [
     "sector",
     "signal_etf",
@@ -21,7 +23,7 @@ def sector_momentum_signal(
     skip_months: int = 1,
 ) -> pd.DataFrame:
     """Compute cross-sectional sector momentum from original sector ETF prices."""
-    monthly = prices.resample("ME").last()
+    monthly = period_end_prices(prices, "ME")
     return monthly.shift(skip_months) / monthly.shift(lookback_months) - 1
 
 

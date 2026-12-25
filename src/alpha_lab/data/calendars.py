@@ -46,3 +46,15 @@ def rebalance_dates(index: pd.DatetimeIndex, freq: str = "ME") -> pd.DatetimeInd
     s = pd.Series(index, index=index)
     last_in_period = s.resample(freq).last().dropna()
     return pd.DatetimeIndex(last_in_period.values)
+
+
+def period_end_prices(prices: pd.DataFrame, freq: str = "ME") -> pd.DataFrame:
+    """Last price of each period, labelled with the period's last **trading** day.
+
+    ``prices.resample("ME").last()`` labels a month that ends on a weekend with a date that is not
+    in ``prices.index``; reindexing such a signal to the price calendar silently drops the month.
+    """
+    out = prices.resample(freq).last()
+    last_day = pd.Series(prices.index, index=prices.index).resample(freq).last()
+    out.index = pd.DatetimeIndex(last_day.values, name=prices.index.name)
+    return out[last_day.notna().to_numpy()]
