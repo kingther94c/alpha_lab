@@ -164,7 +164,8 @@ is a forecast panel too, and every study has one.
 - **Scaling lives inside the model** (a scikit-learn `Pipeline`), so it is fitted on the
   training fold only.
 - **Judged against the baseline on the same points** before it is turned into weights:
-  `alpha_lab.ml.evaluate.forecast_skill` for a quantity (loss vs the baseline's), or
+  `alpha_lab.ml.evaluate.forecast_skill` for a quantity or a probability (QLIKE or Brier
+  loss vs the baseline's), or
   `alpha_lab.analytics.factor.ic_series` + `forecast_edge` for a ranking.
 - **Log every configuration** with `alpha_lab.utils.runlog.log_run`; the count of
   distinct configurations is the trial count behind the result.

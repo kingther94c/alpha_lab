@@ -39,6 +39,8 @@ inline copy. Cross items off — don't silently drop them.
 | 10 | Cost sensitivity sweep (rerun at 0.5× and 2× cost) | none yet — referenced in the template | `backtest/vector.py` or new `backtest/sensitivity.py` | Will be repeated in every robustness section once template lands |
 | 11 | HAR volatility features (log mean squared return 5/22/66d, log Garman–Klass 1/5/22d) and the `LogTarget` log-fit + smearing wrapper | `60_ml/01_volatility_forecast_sizing.ipynb` | `features/` (daily vol features), `ml/` (wrapper) | One caller, and the study was parked; lift when a second forecast study needs them |
 | 12 | Ranked cross-sectional feature set (12-1 / 6-1 / 3-1 momentum, 1-month return, distance from 12-month high, 63-day vol, trailing distributions as carry) and top-N weights from a score panel (`scores.apply(momentum_weights)`) | `60_ml/02_etf_rank_forecast.ipynb` | `features/` (daily cross-sectional features); `portfolio/long_only.py` (panel form of `momentum_weights`, see #2) | One caller, study rejected; lift with the next cross-sectional study |
+| 13 | Daily realized variance from hourly bars (`(r_hourly ** 2).groupby(day).sum()`), downside share, HAR lags | `60_ml/03_crypto_vol_sizing.ipynb` (and the daily-data variant in `01`, #11) | `features/intraday.py` | Second volatility study, but on different inputs; lift with a third |
+| 14 | Equity stress features (volatility level and ratio, trend, drawdown, VIX premium, term and credit spreads, all lagged) and the `1 − p` switch table with its timing return | `60_ml/04_stress_regime_switch.ipynb` | `features/`; `backtest/metrics.py` (timing return vs average exposure — also computed in `03`) | The timing decomposition appears twice in different forms; lift if a third study needs it |
 
 ## Bucket 3 — Notebook-local, leave alone
 
@@ -109,6 +111,7 @@ not refactor unprompted.
 | `CostScenario` + config loop | notebooks 11, 20, 30, 40 | `backtest.costs` (notebook 01 keeps its own average-slippage variant) |
 | `resample_ohlcv` / `_agg` | notebooks 10, 11, 20, 30, 40 | `data.align.resample_ohlcv` |
 | Walk-forward fit → predict-OOS loop | notebooks 30, 40 in `90_crypto_intraday/` | `ml.walk_forward.walk_forward_predict`. Notebooks 30 and 40 keep their own loops: they have no purge, so rewiring them would change the numbers of closed studies |
+| `LogTarget` (fit on log y, smearing-corrected) | notebooks `60_ml/01`, `03` | `ml.models.LogTarget` |
 
 ---
 

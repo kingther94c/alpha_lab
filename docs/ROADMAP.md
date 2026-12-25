@@ -16,7 +16,7 @@ Guiding rules (from CLAUDE.md):
 |------|-------|-----------|
 | **Data** | yfinance, FRED (incl. the per-bar cash rate), Binance Vision klines + funding, congressional disclosures, Polymarket, local files; dated write-once snapshots of yfinance / FRED; calendars; alignment, forward returns, OHLCV resampling; PM-holdout lock with audit log | Snapshots are opt-in per call; most existing notebooks still download live |
 | **Features** | zscore / winsorize / rank, train-only `Standardizer`, a leak-safe intraday feature set (truncation-tested) | A daily / monthly feature set for ETFs and futures (trend, carry, vol, macro) |
-| **Forecasting** | Holdout-masked labels (forward return and its cross-sectional rank, forward realized variance), walk-forward fit/predict with purging, skill against a baseline (QLIKE, Diebold–Mariano, rank-IC edge); splitters, block bootstrap | A daily / monthly feature set in the package (both studies built theirs inline) |
+| **Forecasting** | Holdout-masked labels (forward return and its cross-sectional rank, forward realized variance, forward max drawdown), walk-forward fit/predict with purging, skill against a baseline (QLIKE, Brier, Diebold–Mariano, rank-IC edge); splitters, block bootstrap | A daily / monthly feature set in the package (the four studies built theirs inline) |
 | **Portfolio** | Equal / inverse-vol / momentum / mean-variance weights, active MV, vol target, vol forecast → weights | Rank → tilt weights; risk parity |
 | **Backtest** | Vector engine: 1-bar lag, commission, per-symbol slippage, perp funding, cost of cash; cost scenarios; metrics; Backtrader cross-check; append-only run log (trial count) | — |
 | **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum | — |
@@ -33,6 +33,10 @@ What the research so far says about where to aim (`docs/research_decisions/`):
   nothing for a monthly position size (parked).
 - Ranking 38 ETFs month by month with a fitted model — no better than 12-1 momentum,
   which is itself unproven at that breadth (rejected).
+- Sizing the crypto macro sleeve by a better volatility forecast — the forecast holds out
+  of sample, the sleeve earns less (rejected).
+- A fitted stress probability as an equity de-risking switch — worse than volatility
+  alone, no timing value (rejected).
 
 The edge available to one person is daily-to-monthly and low-turnover, on a few dozen
 liquid instruments.
@@ -96,15 +100,16 @@ yfinance notebooks still download live (backlog).
 - **Contract — forecast panel** ([contracts](contracts/research_artifacts.md#forecast-panel)):
   an out-of-sample prediction of a named target over a stated horizon, indexed by
   decision time. Only a walk-forward run may produce one.
-- `ml/targets.py` — `forward_realized_variance`, `forward_return` and
-  `forward_return_rank` (the cross-sectional rank), all masked at the PM holdout
-  (`data.holdout.mask_forward_labels`).
+- `ml/targets.py` — `forward_realized_variance`, `forward_return`,
+  `forward_return_rank` (the cross-sectional rank) and `forward_max_drawdown`, all masked
+  at the PM holdout (`data.holdout.mask_forward_labels`).
 - `ml/walk_forward.py` — `walk_forward_predict`: fit on the past, predict the next block,
   for one series or a pooled `(time, asset)` panel. Lifted from notebooks 30 and 40, plus
   the purge they lacked.
 - `ml/evaluate.py` — `qlike`, and `forecast_skill`: loss against a baseline on the same
-  points, Diebold–Mariano t-stat, share of years won. `forecast_edge` does the same for
-  scores where higher is better (rank IC).
+  points, Diebold–Mariano t-stat, share of years won; `brier` for probabilities.
+  `forecast_edge` does the same for scores where higher is better (rank IC).
+- `ml/models.py` — `LogTarget`: fit on log y, predict y without the retransformation bias.
 - `analytics/factor.py` — `ic_series` (rank IC per date) and `quantile_returns`.
 - `portfolio.vol_target.vol_sized_weights` — volatility forecast → weights.
 - **Run log.** `utils.runlog.log_run` appends to `data/results/runs.jsonl` (config, data
@@ -113,10 +118,14 @@ yfinance notebooks still download live (backlog).
 - **Rule** (in AGENTS.md). A model reaches the backtester only after it beats its naive
   baseline out of sample, by a rule written down before the results.
 
-Two studies run end to end on it, both under `notebooks/60_ml/`:
+Four studies run end to end on it, all under `notebooks/60_ml/` — one per kind of
+forecast (a quantity, a ranking, a quantity feeding a live sleeve, a probability):
 `01_volatility_forecast_sizing` →
-[`park`](research_decisions/2026-12-25_volatility_forecast_sizing.md), and
-`02_etf_rank_forecast` → [`reject`](research_decisions/2026-12-25_etf_rank_forecast.md).
+[`park`](research_decisions/2026-12-25_volatility_forecast_sizing.md);
+`02_etf_rank_forecast` → [`reject`](research_decisions/2026-12-25_etf_rank_forecast.md);
+`03_crypto_vol_sizing` → [`reject`](research_decisions/2026-12-25_crypto_vol_sizing.md);
+`04_stress_regime_switch` →
+[`reject`](research_decisions/2026-12-25_stress_regime_switch.md).
 
 Not built, because no study needed them: IC decay across horizons; rank → tilt weights
 (the ranking study used the existing `portfolio.long_only.momentum_weights`).
@@ -128,16 +137,29 @@ In order of how predictable the target is:
 1. **Volatility → position sizing** — done 2026-12, `park`. On 12 ETFs a per-asset HAR
    model beat EWMA on QLIKE by 19% in design and again on the 2023–2026 holdout, but the
    holdout alone was short of the pre-registered significance bar (t = 1.63) and sizing a
-   monthly book by it changed nothing measurable. Crypto was not covered.
+   monthly book by it changed nothing measurable.
 2. **Cross-sectional ranking** — done 2026-12, `reject`. On 38 multi-asset ETFs neither a
    linear model nor LightGBM nor a multi-window blend ranked next-month returns better
    than 12-1 momentum (2011–2022); the holdout was not opened. Momentum itself is not
    established there (IC t = 1.4). The universe behaves like about nine independent bets,
    so a monthly ranking edge of plausible size cannot be confirmed in a decade.
-3. **Regime probability** as an on/off or de-risking switch.
+3. **Crypto volatility → sizing the P7 macro sleeve** — done 2026-12, `reject` as a change
+   to the sleeve. LightGBM on hourly realized variance beat EWMA by 15% in design and 22%
+   on the 2024–2025 holdout (t = 2.07): the one forecast confirmed out of sample. Sized by
+   it, S5 hits its 25% target (it runs 28.5% today) and is steadier, but earns less in
+   both periods (holdout Sharpe 0.33 vs 0.59) — a sharper forecast cuts leverage right
+   after volatile days, which were followed by rebounds.
+4. **Stress-regime probability as a de-risking switch** — done 2026-12, `reject`. For SPY,
+   trend, drawdown, VIX, term and credit spreads added nothing to a one-variable
+   volatility model of "a 5% drawdown within a month" (2001–2022); every richer model was
+   significantly worse, and no probability switch had a positive timing return. The
+   holdout was not opened.
 
-Single-asset direction comes last: it is the least predictable target and the one the
-intraday study already failed on.
+What the four say together: volatility is the forecastable thing, a fitted model can
+forecast it better than EWMA, and a better volatility forecast has not made a better
+portfolio. Relative returns and drawdown timing were not forecastable beyond their naive
+baselines with these inputs. Single-asset direction was to come last; nothing here argues
+for trying it.
 
 ---
 
