@@ -29,8 +29,9 @@ What the research so far says about where to aim (`docs/research_decisions/`):
 - Intraday (5m / 1h) technical and ML signals on BTC/ETH — killed by costs.
 - Congressional flow expressed through sector ETFs — no edge.
 - The daily five-sleeve crypto book — the only thing that reached paper trading; back to
-  `needs_revision` now that costs are charged in full (as is its carry sleeve, P6). Its in-sample
-  Sharpe of 0.94 leans on the chosen settings: the median over their neighbourhood is 0.54.
+  `needs_revision` now that costs are charged in full. Its in-sample Sharpe of 0.94 leans on the
+  chosen settings: the median over their neighbourhood is 0.54.
+- Its carry sleeve on its own (P6) — 0.6% a year after financing (rejected).
 - Forecasting ETF volatility with HAR instead of EWMA — a real but small gain, worth
   nothing for a monthly position size (parked).
 - Ranking 38 ETFs month by month with a fitted model — no better than 12-1 momentum,
@@ -169,8 +170,8 @@ now fixed and covered by tests:
 
 - **The engine charged half the trading costs.** Turnover is a half-sum of |Δw|; the one-way rate was
   applied to it. In-sample P7 falls from Sharpe 1.10 to 0.94 and CAGR 17.0% to 14.2%, its carry
-  sleeve from 3.81 to 1.88. The rejected studies stay rejected; P6 and P7 went from
-  `accept_monitoring` to `needs_revision`. Affected records carry a dated correction.
+  sleeve from 3.81 to 1.88. The rejected studies stay rejected; P7 went from
+  `accept_monitoring` to `needs_revision`, P6 to `reject` after a financed rerun. Affected records carry a dated correction.
 - **Month-end signals on weekends were dropped.** `resample("ME")` labels fall on a weekend about 30%
   of the time and the engine skipped them silently; it now raises, and `period_end_prices` gives the
   right labels. The sector and country momentum strategies were affected (corrected Sharpe about 0.05
@@ -184,6 +185,46 @@ now fixed and covered by tests:
 
 Not verified: nothing has run against Binance itself since these changes — run the demo stack for a few
 days before anything else.
+
+---
+
+## Next: multi-asset macro and ETF rotation
+
+The main direction from here. Crypto stays as the baseline that exercised the infrastructure; no new
+crypto studies are planned. **Macro comes first**: it spans the most independent bets, while rotation
+inside one asset class (sectors above all) shares one large market factor.
+
+| Order | Study | Universe | All series from | Compared with |
+|---|---|---|---|---|
+| 1 | Multi-asset macro: trend first, then carry and macro-state tilts on top | equities, rates, credit, gold, commodities, USD | ~2008 (credit and USD ETFs start 2007) | static risk-balanced mix; 60/40 |
+| 2 | Country rotation: momentum, value, both | 18 country ETFs | 2012 for all, 2004 without INDA | equal weight |
+| 3 | Sector rotation | 11 sector SPDRs | 2018 for all, 1999 for nine | SPY and equal weight |
+| 4 | Factor rotation | MTUM, VLUE, QUAL, USMV, SIZE | 2013-07 | equal weight of the same factors |
+
+**What the data allows** (checked 2026-12-25):
+
+- Yahoo prices are clean for all of these: no gaps once a series starts. Histories are short. Fifteen years
+  puts a standard error of about 0.26 on a Sharpe ratio, so only an edge of roughly 0.5 can be confirmed;
+  five factor ETFs since 2013 cannot confirm much at all.
+- **There is no valuation history for ETFs.** Yahoo has only today's P/E. Value has to be a price proxy
+  (five-year reversal, as in Asness, Moskowitz and Pedersen) or a published source that is dated properly.
+- FRED now serves only three years of the ICE high-yield spread; use `BAA10Y` or HYG/IEF prices.
+- CPI, payrolls and industrial production are **revised**. FRED returns today's version, so using them as
+  known at the time is lookahead. Start with market-priced series (curve, breakevens, credit, VIX); add
+  the others only with release dates and first-release (ALFRED) values.
+
+**Rules carried over from the closed studies:**
+
+- Judge an overlay by what it adds to its benchmark at equal volatility, after costs, not by its own Sharpe.
+- Design on data to 2022. 2023 onward is one shared holdout for all four studies, opened once per study.
+  Study 02 left it locked for 38 overlapping ETFs, but older notebooks already ran momentum through it, so it is
+  not fully clean for plain momentum.
+- Plain 12-1 momentum starts from a poor prior: sectors 0.05, countries −0.40 (long/short, corrected).
+- Report the neighbourhood of a setting, not just the setting: that is what sank P7.
+
+**To build, each with the first study that needs it:** monthly features (trend, carry, value proxy, macro
+state), rank → tilt weights, risk-balanced weights with correlations, one table comparing a strategy with its
+benchmark at equal volatility.
 
 ---
 

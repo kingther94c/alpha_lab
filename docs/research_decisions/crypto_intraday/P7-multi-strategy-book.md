@@ -191,7 +191,7 @@ still earns Sharpe 0.94 in sample, but the reasons given above have weakened: it
 the correction. What has to be settled before this can be monitored again:
 
 1. Put an error band on the 0.94 (block bootstrap; still open in §7) and sweep the sleeve parameters.
-2. Decide whether S1 carry (P6, also `needs_revision`) and S3 (Sharpe 0.33) still earn their place.
+2. Decide whether S1 carry (P6, since rejected on its own) and S3 (Sharpe 0.33) still earn their place.
 3. Drop or re-justify the risk-budget variants: they lever S1 up to 10x on its published Sharpe.
 
 The strategy code and its weights are unchanged. The demo bot can keep running to test the execution

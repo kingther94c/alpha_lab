@@ -3,7 +3,7 @@
 **Slug**: `crypto_intraday/P6-spot-perp-carry`
 **Date**: 2026-06-03
 **Researcher**: Kelvin Chen (+ agent)
-**Status**: **needs_revision** (2026-12-25; was `accept_monitoring` — see §9)
+**Status**: **reject** (2026-12-25, after the financed rerun; was `accept_monitoring`, then `needs_revision` — see §9)
 **Notebook**: [50_spot_perp_carry.ipynb](../../../notebooks/90_crypto_intraday/50_spot_perp_carry.ipynb)
 **Supersedes**: extends P2/P5 — the first *market-neutral* crypto strategy in this engagement
 **Skills used**: `idea-generation` (return-source map → flow/carry vein), `auditing-for-leakage`
@@ -17,7 +17,10 @@
 > every regime" no longer holds even before financing. After full financing (scenario B of §6b) the
 > four-year net is roughly +4% rather than +6.9%. The threshold and smoothing variants that trade more
 > suffer more: `thr=5e-05` goes from +6.9% to −1.2%, 72h smoothing from +11.7% to +5.1%, so
-> "cost-insensitive" in §7 is too strong. Status changed to `needs_revision` (§9).
+> "cost-insensitive" in §7 is too strong. Status changed to `needs_revision`, then `reject` (§9).
+>
+> The "four-year" totals here and in §5–§7 also include 2021 Q4 (+2.2%). For 2022–2025 alone: +10.6%
+> before financing, +2.3% after.
 
 ## 0. Why this exists — the v1 lesson
 
@@ -192,6 +195,24 @@ four years, roughly 1% a year. What has to be settled before this can be monitor
    all of the return.
 
 The 2026 PM holdout stays locked until then.
+
+**Rerun done, 2026-12-25 — `reject`.** Notebook `51_carry_financed.ipynb`; the rule was committed before the
+first run (`084af34`). 2022–2025, stress costs, T-bill rate charged by the engine on the spot leg:
+
+| test | bar | result | |
+|---|---|---|---|
+| t of the mean excess return | above 2 | 1.61 | **fails** |
+| excess return on the capital tied up | ≥ 2% a year | 0.83% (0.57% on the book) | **fails** |
+
+- By year: −1.4% / +0.9% / +3.2% / −0.4%, +2.3% in total. Of the 14.5% funding received, financing takes 7.8
+  points and trading 4.5.
+- Item 2: nothing is recovered on the spot leg, because the cash has been spent on coins. If 50% were
+  recovered both tests would pass, so the verdict rests on this. If the perp margin also earns
+  nothing, the total is −1.6%.
+- Item 3: every variant that trades more is worse. A 14-day window does better (1.1% a year, t = 3.4) but
+  still misses the 2% bar, and it was found by looking.
+- **Reopen if** the collateral demonstrably earns interest on a real account, or funding stays well above
+  T-bills for a sustained period. The 2026 PM holdout was not opened.
 
 ## 10. Next steps
 
