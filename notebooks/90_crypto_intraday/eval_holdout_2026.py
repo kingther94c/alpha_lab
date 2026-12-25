@@ -5,16 +5,20 @@ moment-of-truth the holdout was reserved for. Reuses src/alpha_lab/strategies/cr
 so the evaluated strategy is byte-identical to the research/live code.
 """
 from __future__ import annotations
+
 import sys
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parent
 while not (ROOT / "src" / "alpha_lab").exists() and ROOT != ROOT.parent:
     ROOT = ROOT.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-import numpy as np, pandas as pd
-from alpha_lab.strategies.crypto_book import load_book_data, backtest_book, combine, BURN, BARS
+import numpy as np
+import pandas as pd
+
 from alpha_lab.backtest.metrics import summary
+from alpha_lab.strategies.crypto_book import BARS, BURN, backtest_book, combine, load_book_data
 
 OUT = ROOT / "data" / "results" / "crypto_v3_multi"; OUT.mkdir(parents=True, exist_ok=True)
 def log(*a): print(*a, flush=True)

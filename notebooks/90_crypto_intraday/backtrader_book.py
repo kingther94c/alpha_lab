@@ -10,17 +10,21 @@ positions => same price P&L; funding/financing are vectorized-engine add-ons, no
 default broker). High correlation == faithful replication.
 """
 from __future__ import annotations
+
 import sys
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parent
 while not (ROOT / "src" / "alpha_lab").exists() and ROOT != ROOT.parent:
     ROOT = ROOT.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-import numpy as np, pandas as pd
 import backtrader as bt
-from alpha_lab.strategies.crypto_book import load_book_data, sleeve_weights, BURN, BARS
+import numpy as np
+import pandas as pd
+
 from alpha_lab.backtest.metrics import summary
+from alpha_lab.strategies.crypto_book import BARS, BURN, load_book_data, sleeve_weights
 
 
 def log(*a): print(*a, flush=True)
@@ -32,7 +36,7 @@ legs = sorted({c for (w, cols, _) in sw.values() for c in cols})
 
 # Combined equal-capital per-leg target weights (0.2 per sleeve), the same book the executor trades.
 W = pd.DataFrame(0.0, index=bd.grid, columns=legs)
-for name, (w, cols, _) in sw.items():
+for w, cols, _ in sw.values():
     for c in cols:
         W[c] += 0.2 * w[c].reindex(bd.grid).fillna(0.0)
 W = W.fillna(0.0)

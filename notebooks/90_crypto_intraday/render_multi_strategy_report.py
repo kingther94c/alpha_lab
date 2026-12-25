@@ -5,17 +5,25 @@ combined equity vs BTC, drawdowns, 5 sleeve curves, correlation heatmap,
 per-year bars, risk-return scatter + tables, cost-of-cash & leak-safety notes.
 """
 from __future__ import annotations
-import base64, io, json, sys
+
+import base64
+import io
+import json
+import sys
 from pathlib import Path
+
 ROOT = Path(__file__).resolve().parent
 while not (ROOT / "src" / "alpha_lab").exists() and ROOT != ROOT.parent:
     ROOT = ROOT.parent
 sys.path.insert(0, str(ROOT / "src"))
-import numpy as np, pandas as pd
 import matplotlib
+import numpy as np
+import pandas as pd
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
+
 from alpha_lab.backtest.metrics import summary
 
 OUT = ROOT / "data" / "results" / "crypto_v3_multi"
