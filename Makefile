@@ -10,6 +10,6 @@ PORT ?= 8501
 demo-up:     ; $(PY) scripts/demo.py up     --bot $(BOT) --port $(PORT)   # start mock bot + cockpit
 demo-down:   ; $(PY) scripts/demo.py down   --bot $(BOT) --port $(PORT)   # stop them
 demo-status: ; $(PY) scripts/demo.py status --bot $(BOT) --port $(PORT)   # quick health
-install:     ; $(PY) -m pip install -e .
+install:     ; $(PY) -m pip install -e ".[dev,execution]"
 test:        ; $(PY) -m pytest -q
 lint:        ; $(PY) -m ruff check src tests

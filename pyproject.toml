@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "alpha_lab"
 version = "0.1.0"
-description = "Personal investment research workbench: notebook-first, package-backed."
+description = "Personal quant workbench: research (alpha_lab) + paper/live execution (quant_bot_manager)."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -24,13 +24,21 @@ dependencies = [
   "matplotlib>=3.8",
   "plotly>=5.20",
   "pyarrow>=15.0",
-  "polars>=0.20",
   "jupyterlab>=4.1",
   "python-dotenv>=1.0",
   "yfinance>=0.2.40",
 ]
 
 [project.optional-dependencies]
+# The execution leg (src/quant_bot_manager): exchange access + the Streamlit cockpit.
+execution = [
+  "ccxt>=4.0",
+  "streamlit>=1.30",
+]
+# Gradient-boosted models used by the ML notebooks.
+ml = [
+  "lightgbm>=4.0",
+]
 backtesting = [
   "backtrader>=1.9.78",
   "vectorbt>=0.26",
@@ -44,14 +52,16 @@ llm = [
   "openai>=1.20",
   "tiktoken>=0.6",
 ]
+# Tests cover both legs, so dev pulls in the execution extra.
 dev = [
   "pytest>=8.0",
   "ruff>=0.4",
   "ipykernel>=6.29",
+  "alpha_lab[execution]",
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/alpha_lab"]
+packages = ["src/alpha_lab", "src/quant_bot_manager"]
 
 [tool.ruff]
 line-length = 100
