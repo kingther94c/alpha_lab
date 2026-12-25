@@ -32,3 +32,10 @@ def test_forward_realized_variance_masks_labels_that_reach_into_the_holdout():
     # 2022-12-28 is the last decision time whose 3-bar window ends before the holdout.
     assert fwd.loc[:"2022-12-28"].notna().all()
     assert fwd.loc["2022-12-29":].isna().all()
+
+    # A wide frame is masked row by row, and the input is left untouched.
+    wide = pd.DataFrame({"a": r, "b": 2 * r})
+    fwd_wide = forward_realized_variance(wide, horizon=3, holdout=ho)
+    assert fwd_wide.loc[:"2022-12-28"].notna().all().all()
+    assert fwd_wide.loc["2022-12-29":].isna().all().all()
+    assert wide.notna().all().all()

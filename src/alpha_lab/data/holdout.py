@@ -169,12 +169,9 @@ def mask_forward_labels(
     # row t = max of in_hd[t-h+1..t]; shift(-h) lifts it to row t-h, i.e. at
     # original row t we then see max of in_hd[t+1..t+h].
     look_ahead = in_hd.rolling(horizon, min_periods=1).max().shift(-horizon)
-    mask = look_ahead.fillna(0.0).astype(bool)
-    if isinstance(fwd, pd.Series):
-        fwd = fwd.where(~mask)
-    else:
-        fwd = fwd.where(~mask.to_numpy()[:, None])
-    return fwd
+    out = fwd.copy()
+    out[look_ahead.fillna(0.0).astype(bool).to_numpy()] = float("nan")   # whole rows, Series or frame
+    return out
 
 
 def read_audit_log() -> pd.DataFrame:
