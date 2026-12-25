@@ -52,7 +52,7 @@ def walk_forward_predict(
     preds = np.full(len(X), np.nan)
 
     for split in splitter.split(pd.DatetimeIndex(times.unique())):
-        train_times = split.train[: len(split.train) - purge] if purge else split.train
+        train_times = split.train[: max(len(split.train) - purge, 0)]
         train = times.isin(train_times) & labelled
         val = times.isin(split.val) & usable
         if train.sum() < min_train or not val.any():

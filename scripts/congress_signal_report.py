@@ -4,7 +4,7 @@ Runs the whole study end-to-end and writes a single self-contained report to
 ``reports/congress_signal_report.html``:
 
   data sourcing & official-filing audit → 4-angle analysis (sector tilt, party tilt,
-  single-name event study) → benchmarks (SPY / NANC / KRUZ / sector-EW) → robustness
+  single-name event study) → benchmarks (SPY / NANC / GOP, ex-KRUZ / sector-EW) → robustness
   (regime, sensitivity, IC) → multiple-testing (bootstrap CI, Deflated Sharpe) →
   go / no-go verdict.
 
@@ -277,11 +277,11 @@ def render_html(p: dict) -> str:
     full_eq = pd.DataFrame({"Congress sector L/S (excess of cash)": p["excess"],
                             "SPY": p["bench"]["SPY"], "Sector equal-weight": p["bench"]["SectorEW"]}).dropna()
     com = pd.concat([p["excess"].rename("Congress sector L/S"), p["bench"]["SPY"].rename("SPY"),
-                     p["bench"]["NANC"].rename("NANC"), p["bench"]["KRUZ"].rename("KRUZ")], axis=1).dropna()
+                     p["bench"]["NANC"].rename("NANC"), p["bench"]["GOP"].rename("GOP")], axis=1).dropna()
 
     fig_eq_full = _fig(equity_curve(full_eq), title="Equity (excess of cash) vs SPY & Sector-EW, 2018-06→2026",
                        height=440, width=900)
-    fig_eq_com = _fig(equity_curve(com), title=f"Common window with NANC/KRUZ ({com.index.min().date()}→{com.index.max().date()})",
+    fig_eq_com = _fig(equity_curve(com), title=f"Common window with NANC/GOP ({com.index.min().date()}→{com.index.max().date()})",
                       height=420, width=900)
     fig_dd = _fig(drawdown_chart(p["excess"]), height=320, width=900)
     fig_event = _fig(_event_fig(p["event"]))
@@ -297,7 +297,7 @@ def render_html(p: dict) -> str:
         "  ↳ Short bottom-3 only": p["short_only_summary"],
         "SPY (buy & hold)": p["bench_summary"]["SPY"],
         "NANC (Dem copy ETF)": p["bench_summary"].get("NANC", {}),
-        "KRUZ (Rep copy ETF)": p["bench_summary"].get("KRUZ", {}),
+        "GOP (Rep copy ETF)": p["bench_summary"].get("GOP", {}),
         "Sector equal-weight": p["bench_summary"]["SectorEW"],
     })
 
@@ -344,8 +344,8 @@ def render_html(p: dict) -> str:
 <b>结论 / Verdict — NO-GO (reject as a tradable ETF strategy).</b><br>
 <b>中文：</b>国会个股披露中确有可测信息，但<b>仅在买入侧、且集中在成交后数日到数周</b>（申报日 t→+42 买入 CAR
 +{fb['mean_car']*100:.2f}%，t={fb['tstat']:.1f}）。一旦聚合到板块 ETF、做市场中性（去 beta）并扣费+扣资金成本后，
-<b>超额 alpha 消失</b>：板块多空 Sharpe={sm['Sharpe']:.2f}，跑输 SPY({spy_sh:.2f})、NANC({nanc_sh:.2f})、KRUZ。
-NANC/KRUZ 的领先来自科技 beta，而非选股。按计划的 Phase-2 硬门槛 → <b>不进入纸面交易</b>。
+<b>超额 alpha 消失</b>：板块多空 Sharpe={sm['Sharpe']:.2f}，跑输 SPY({spy_sh:.2f})、NANC({nanc_sh:.2f})、GOP。
+NANC/GOP 的领先来自科技 beta，而非选股。按计划的 Phase-2 硬门槛 → <b>不进入纸面交易</b>。
 <br><br>
 <b>EN:</b> A small, real, <b>buy-side-only, short-horizon</b> information signal exists, but it does <b>not survive
 translation to sector-ETF expression + beta-neutralization + costs</b>. The strategy loses to every benchmark,
@@ -365,7 +365,7 @@ Value delivered: a clean, reusable data+backtest toolkit and a documented null �
 (Periodic Transaction Reports). The question: is there an extractable, <i>tradable</i> signal once aggregated to
 the sector / macro level that fits an ETF-only mandate? The prior is skeptical — early studies (Ziobrowski 2004/2011)
 found senator out-performance, but post-STOCK-Act work (Karadas 2021, Belmont 2022) finds the edge largely gone, and
-the live copy-ETFs NANC/KRUZ owe their returns to tech beta, not selection. This study tries to <b>falsify</b>, not confirm.</p>
+the live copy-ETFs NANC/GOP owe their returns to tech beta, not selection. This study tries to <b>falsify</b>, not confirm.</p>
 
 <h2>2. Data — can we go straight to the filings?</h2>
 <p>We tested this empirically. Verdict: scraping raw filings end-to-end is impractical, so (as the plan recommends)
@@ -409,7 +409,7 @@ sweet spot is short and shallow, and our 63-day construction sits right where it
 <h2>5. Backtest vs the three benchmarks (the Phase-2 gate)</h2>
 {perf}
 <p class="note">Net includes the cost of cash (3M T-bill financing on deployed capital), per the repo's
-research-artifact contract. The strategy must beat SPY, the NANC/KRUZ copy-ETFs, and a sector equal-weight book —
+research-artifact contract. The strategy must beat SPY, the NANC/GOP copy-ETFs, and a sector equal-weight book —
 it beats none. The decomposition is the story: <b>long-top-3 ≈ market beta</b> (Sharpe {p['long_only_summary']['Sharpe']:.2f}),
 the short leg loses (Sharpe {p['short_only_summary']['Sharpe']:.2f}, shorting a rising market), and dollar-neutral
 (beta removed) leaves <b>~no alpha</b>.</p>
@@ -435,7 +435,7 @@ edge, so this is a robust null, not one bad parameter pick.</p>
 <li><b>Legislative risk (highest).</b> Bills to ban congressional single-stock trading are advancing (H.R.7008 on the
 Union Calendar 2026-02; S.1498 reported by Senate HSGAC 2025-12). If enacted, members divest into blind trusts and the
 PTR single-stock signal dries up — pivot path: lobbying / government-contract alt-data.</li>
-<li><b>Alpha decay / already-priced.</b> The 45-day lag eats the sharpest drift; NANC/KRUZ already exist, so part of
+<li><b>Alpha decay / already-priced.</b> The 45-day lag eats the sharpest drift; NANC/GOP already exist, so part of
 any signal is arbitraged.</li>
 <li><b>Single-name → ETF dilution.</b> The faint per-name buy drift washes out at the sector level (quantified above).</li>
 <li><b>Data:</b> ~16% of |flow| unmapped; sector labels are current-not-PIT (mild for a sector signal); kadoa parsing

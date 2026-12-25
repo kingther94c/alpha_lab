@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 
-import numpy as np
 import pandas as pd
 import pytest
 
@@ -153,3 +152,9 @@ def test_access_summary_after_raise(_isolate_audit_log):
     summary = hm.access_summary_for_report()
     assert summary["accessed"] is True
     assert summary["n_raises"] == 1
+
+
+def test_mask_covers_the_last_rows_when_the_data_ends_inside_the_holdout():
+    idx = pd.date_range("2025-12-25", "2026-01-03", freq="D", tz="UTC")
+    out = hm.mask_forward_labels(pd.Series(1.0, index=idx), 3, _hd())
+    assert out.dropna().index.max() == pd.Timestamp("2025-12-28", tz="UTC")      # window ends 12-31

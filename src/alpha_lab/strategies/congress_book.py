@@ -17,7 +17,7 @@ Discipline
   binding constraint), so we never "trade" an ETF before it listed.
 - Returns are reported **excess of cash** (3M T-bill financing on deployed capital), per
   the repo's research-artifact contract — commissions + slippage alone understate cost.
-- Benchmarks the strategy must beat (net, risk-adjusted): SPY buy-hold, the NANC/KRUZ
+- Benchmarks the strategy must beat (net, risk-adjusted): SPY buy-hold, the NANC/GOP
   congress-copy ETFs, and a sector equal-weight book.
 """
 
@@ -40,7 +40,7 @@ from alpha_lab.strategies.congress_signal import (
 )
 
 BARS = 252
-BENCH = ["SPY", "NANC", "KRUZ"]          # buy-hold + the two congress-copy ETFs
+BENCH = ["SPY", "NANC", "GOP"]           # buy-hold + the two congress-copy ETFs (GOP traded as KRUZ until its ticker change)
 MACRO = ["QQQ", "IWM"]                    # Angle C growth-vs-small legs
 # Conservative one-way costs for liquid sector ETFs (bps).
 COMMISSION_BPS = 1.0
@@ -55,7 +55,7 @@ class CongressBookData:
     sector_of: pd.Series             # ticker -> GICS sector
     sector_prices: pd.DataFrame      # 11 SPDR sector ETF closes
     macro_prices: pd.DataFrame       # QQQ / IWM closes
-    bench_prices: pd.DataFrame       # SPY / NANC / KRUZ closes
+    bench_prices: pd.DataFrame       # SPY / NANC / GOP closes
     rf_daily: pd.Series              # per-bar risk-free (cost of cash)
     eval_start: pd.Timestamp         # first day all sector ETFs exist
     rf_source: str
@@ -172,7 +172,7 @@ def backtest_weights(
 def benchmark_returns(bd: CongressBookData) -> pd.DataFrame:
     """The three reference lines, daily simple returns on the eval window.
 
-    - ``SPY`` buy-hold; ``NANC`` / ``KRUZ`` congress-copy ETFs (exist 2023+);
+    - ``SPY`` buy-hold; ``NANC`` / ``GOP`` (ex-KRUZ) congress-copy ETFs (exist 2023+);
     - ``SectorEW`` equal-weight of the 11 SPDR sector ETFs (long-only, monthly reb).
     """
     out = {}

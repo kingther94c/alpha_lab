@@ -75,3 +75,9 @@ def test_proba_returns_the_probability_of_class_one():
     p = walk_forward_predict(X, up, lambda: LogisticRegression(), SPLITTER, proba=True).dropna()
     assert p.between(0, 1).all()
     assert ((p > 0.5).astype(int) == up.loc[p.index]).mean() > 0.9
+
+
+def test_a_purge_longer_than_the_training_fold_leaves_nothing_to_train_on():
+    X, y = _features()
+    splitter = WalkForwardSplit(train_size="10D", val_size="5D", step="5D", mode="rolling")
+    assert walk_forward_predict(X, y, LastTrainingDay, splitter, purge=15).isna().all()

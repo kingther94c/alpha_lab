@@ -12,6 +12,7 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from alpha_lab.utils.paths import RESULTS_DIR, ensure_dir
@@ -24,6 +25,20 @@ def runs_path() -> Path:
     return RESULTS_DIR / "runs.jsonl"
 
 
+def _plain(x):
+    """``x`` in plain JSON types, so the same value logs (and hashes) the same whatever its type:
+    ``21``, ``21.0`` and ``np.int64(21)`` are one configuration; arrays are written out in full."""
+    if isinstance(x, dict):
+        return {str(k): _plain(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_plain(v) for v in x]
+    if isinstance(x, (np.ndarray, np.generic, pd.Series, pd.Index)):
+        return _plain(x.tolist())
+    if isinstance(x, float) and x.is_integer():
+        return int(x)
+    return x
+
+
 def log_run(
     study: str, name: str, *, params: dict, metrics: dict, snapshot: str | None = None
 ) -> dict:
@@ -32,6 +47,7 @@ def log_run(
     ``config_id`` is a hash of ``name`` and ``params``: rerunning the same configuration
     appends another line but does not add a trial.
     """
+    params, metrics = _plain(params), _plain(metrics)
     config = json.dumps({"name": name, "params": params}, sort_keys=True, default=str)
     record = {
         "ts": datetime.now(UTC).isoformat(timespec="seconds"),

@@ -17,6 +17,7 @@ import json
 import re
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import quote
 
 import pandas as pd
 
@@ -27,13 +28,13 @@ SNAPSHOT_ROOT: Path = RAW_DIR / "snapshots"
 
 
 def _root(snapshot: str) -> Path:
-    if not re.fullmatch(r"[A-Za-z0-9._-]+", snapshot):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", snapshot):
         raise ValueError(f"snapshot name must be a plain folder name, got {snapshot!r}")
     return SNAPSHOT_ROOT / snapshot
 
 
 def _path(snapshot: str, source: str, key: str) -> Path:
-    return _root(snapshot) / source / f"{re.sub(r'[^A-Za-z0-9._=^-]', '_', key)}.parquet"
+    return _root(snapshot) / source / f"{quote(key, safe='=^')}.parquet"
 
 
 def read(snapshot: str, source: str, key: str) -> pd.DataFrame | None:
@@ -53,7 +54,10 @@ def write(snapshot: str, source: str, key: str, df: pd.DataFrame) -> pd.DataFram
         raise FileExistsError(f"{path} already exists; snapshots are write-once")
     if df.empty:
         raise ValueError(f"{source} returned no data for {key!r}; nothing stored in {snapshot!r}")
-    write_parquet(df, path)
+    # Complete file or no file: an interrupted write must not leave a truncated series behind for good.
+    tmp = path.with_suffix(".tmp")
+    write_parquet(df, tmp)
+    tmp.replace(path)
     entry = {
         "fetched_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "source": source,

@@ -19,7 +19,6 @@ import requests
 from alpha_lab.data import holdout as hm
 from alpha_lab.data.loaders import binance_vision as bv
 
-
 # --- Fixtures ---------------------------------------------------------------
 
 @pytest.fixture
@@ -188,9 +187,7 @@ def test_available_history_pagination(monkeypatch):
         [("data/futures/um/monthly/klines/BTCUSDT/1m/BTCUSDT-1m-2024-02.zip", 200)],
     )
     session = MagicMock()
-    resp1 = MagicMock(); resp1.content = page1; resp1.raise_for_status = MagicMock()
-    resp2 = MagicMock(); resp2.content = page2; resp2.raise_for_status = MagicMock()
-    session.get.side_effect = [resp1, resp2]
+    session.get.side_effect = [MagicMock(content=page1), MagicMock(content=page2)]
     df = bv.available_history("perp", "BTCUSDT", "1m", session=session)
     assert list(df["period"]) == ["2024-01", "2024-02"]
     assert session.get.call_count == 2
@@ -247,14 +244,11 @@ def test_load_klines_skips_missing_months_silently(isolated_dirs, monkeypatch):
     _write_kline_zip(z2, _synthetic_kline_rows("2024-02-01 00:00", 60))
 
     # Mock requests so the 2024-01 download 404s; 2024-02 already exists, won't be requested
-    original_download = bv._download_zip
     def mock_download(url, dest, *, refresh=False, session=None):
         if dest.exists() and not refresh:
             return dest
         # simulate 404
-        resp = MagicMock(); resp.status_code = 404
-        err = requests.HTTPError(response=resp)
-        raise err
+        raise requests.HTTPError(response=MagicMock(status_code=404))
     monkeypatch.setattr(bv, "_download_zip", mock_download)
 
     panel = bv.load_klines(
@@ -319,3 +313,15 @@ def test_data_quality_report_basic(isolated_dirs):
 def test_market_path_unknown_raises():
     with pytest.raises(ValueError):
         bv._market_path("derivatives")  # type: ignore[arg-type]
+
+
+def test_bars_restarted_mid_hour_after_an_outage_line_up_across_symbols(isolated_dirs):
+    raw, _interim, _audit = isolated_dirs
+    for sym, start in (("BTCUSDT", "2024-01-01 09:28:14.789"), ("ETHUSDT", "2024-01-01 09:28:14.800")):
+        z = raw / "binance_vision" / "spot" / sym / "1h" / f"{sym}-1h-2024-01.zip"
+        _write_kline_zip(z, _synthetic_kline_rows(start, 5, interval_ms=3_600_000))
+    for _ in range(2):                                            # from the archives, then from the cache
+        close = bv.load_klines(["BTCUSDT", "ETHUSDT"], "1h", "2024-01-01", "2024-02-01", market="spot",
+                               holdout=_hd_allow_all()).close_panel()
+        assert close.notna().all().all() and len(close) == 5
+        assert close.index[0] == pd.Timestamp("2024-01-01 09:00", tz="UTC")

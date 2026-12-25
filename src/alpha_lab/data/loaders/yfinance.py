@@ -37,7 +37,8 @@ def load_prices(
 
     Returns
     -------
-    DataFrame with a DatetimeIndex and one column per ticker, sorted by ticker.
+    DataFrame with a DatetimeIndex and one column per ticker, sorted by ticker. Raises if a
+    ticker has no data at all.
     """
     if isinstance(tickers, str):
         tickers = [tickers]
@@ -51,15 +52,17 @@ def load_prices(
         progress=False,
         group_by="column",
     )
-    if raw.empty:
-        return pd.DataFrame(columns=sorted(tickers))
-
     # Single ticker returns flat columns; multi-ticker returns a MultiIndex
     # with (field, ticker).
-    if isinstance(raw.columns, pd.MultiIndex):
+    if raw.empty:
+        prices = pd.DataFrame()
+    elif isinstance(raw.columns, pd.MultiIndex):
         prices = raw[field]
     else:
         prices = raw[[field]].rename(columns={field: tickers[0]})
+    empty = [t for t in tickers if t not in prices or prices[t].isna().all()]
+    if empty:
+        raise ValueError(f"no data for {empty} from {start} to {end or 'today'} (delisted, misspelt, or Yahoo is down)")
 
     return prices.sort_index(axis=1).dropna(how="all")
 
@@ -75,6 +78,7 @@ def _from_snapshot(
         raw = yf.download(
             missing, period="max", auto_adjust=auto_adjust, progress=False, group_by="column"
         )
+        raw = raw[raw.index < pd.Timestamp.now("UTC").tz_localize(None).normalize()]   # today's bar is unfinished
         for t in missing:
             one = raw.xs(t, axis=1, level=1) if isinstance(raw.columns, pd.MultiIndex) else raw
             frames[t] = snap.write(snapshot, "yfinance", f"{t}__{suffix}", one.dropna(how="all"))

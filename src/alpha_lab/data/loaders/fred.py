@@ -18,6 +18,8 @@ _FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 
 # 3M T-bill, annualized, by year. Used only when FRED is unreachable (cost of cash).
 TBILL_FALLBACK = {
+    2000: 0.0595, 2001: 0.0346, 2002: 0.0163, 2003: 0.0102, 2004: 0.0140, 2005: 0.0321, 2006: 0.0482,
+    2007: 0.0445, 2008: 0.0139, 2009: 0.0015, 2010: 0.0014, 2011: 0.0005, 2012: 0.0009, 2013: 0.0006,
     2014: 0.0003, 2015: 0.0005, 2016: 0.003, 2017: 0.009, 2018: 0.019, 2019: 0.021,
     2020: 0.004, 2021: 0.0004, 2022: 0.020, 2023: 0.0521, 2024: 0.0505, 2025: 0.0425,
     2026: 0.043,
@@ -63,6 +65,8 @@ def load_series(
     def fetch(code: str) -> pd.DataFrame:
         resp = httpx.get(_FRED_CSV, params={"id": code}, headers=headers, timeout=timeout)
         resp.raise_for_status()
+        if not resp.text.startswith(("observation_date", "DATE")):      # an HTML error page with status 200
+            raise httpx.HTTPError(f"FRED returned no CSV for {code!r}")
         return _parse_fred_csv(resp.text, code)
 
     frames = []
@@ -174,7 +178,8 @@ def load_cash_rate(
 
     Fetches FRED ``DTB3`` and gives each bar the last quote published on or before its
     date (``index`` may be tz-aware or naive, any frequency). If FRED is unreachable,
-    falls back to the piecewise-by-year ``TBILL_FALLBACK`` table.
+    falls back to the piecewise-by-year ``TBILL_FALLBACK`` table — but never when a
+    ``snapshot`` was asked for: a pinned study fails rather than run on other data.
     Returns ``(rate, source)`` where ``source`` says which of the two was used.
 
     Cash accrues every calendar day, so each bar is charged the per-calendar-day rate
@@ -189,7 +194,9 @@ def load_cash_rate(
         daily.index = pd.DatetimeIndex(daily.index).normalize()
         rate = daily.reindex(daily.index.union(days.unique())).ffill().reindex(days).fillna(0.0)
         source = "FRED DTB3"
-    except (httpx.HTTPError, OSError):  # offline / FRED down -> fallback; bugs still raise
+    except httpx.HTTPError:  # offline / FRED down -> fallback; bugs still raise
+        if snapshot is not None:
+            raise
         vals = [TBILL_FALLBACK.get(d.year, TBILL_FALLBACK_DEFAULT) / 365 for d in days]
         rate, source = pd.Series(vals, index=days), "fallback piecewise"
     elapsed = index.to_series().diff().dt.total_seconds() / 86400.0

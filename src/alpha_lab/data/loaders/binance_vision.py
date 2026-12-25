@@ -37,7 +37,6 @@ from alpha_lab.data.intraday_calendar import expected_bars, to_pandas_freq
 from alpha_lab.utils.cache import read_parquet, write_parquet
 from alpha_lab.utils.paths import INTERIM_DIR, RAW_DIR, ensure_dir
 
-
 BASE_URL = "https://data.binance.vision"
 LIST_URL = "https://s3-ap-northeast-1.amazonaws.com/data.binance.vision"
 _NS = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
@@ -295,6 +294,20 @@ def _to_utc(ts: str | pd.Timestamp) -> pd.Timestamp:
     return t.tz_localize("UTC") if t.tz is None else t.tz_convert("UTC")
 
 
+def _on_bar_grid(df: pd.DataFrame, interval: str) -> pd.DataFrame:
+    """Stamp bars with the bar they belong to.
+
+    After an outage Binance restarts a bar at the minute it came back (2018-02-09: hourly bars at
+    09:28:14.789 for BTC, 09:28:14.800 for ETH, for two days), so symbols no longer line up and
+    every return across them is lost. Such bars get their nominal open time.
+    """
+    step = pd.Timedelta(to_pandas_freq(interval))
+    if step > pd.Timedelta(days=1):
+        return df
+    df = df.set_axis(df.index.floor(step))
+    return df[~df.index.duplicated(keep="first")]
+
+
 def load_klines(
     symbols: list[str] | str,
     interval: str,
@@ -325,7 +338,7 @@ def load_klines(
     for sym in symbols:
         cache_path = _interim_root() / f"{market}_{sym}_{interval}.parquet"
         if cache_path.exists() and not refresh:
-            sym_df = read_parquet(cache_path)
+            sym_df = _on_bar_grid(read_parquet(cache_path), interval)
             if (
                 len(sym_df) > 0
                 and sym_df.index.min() <= s_ts
@@ -354,8 +367,7 @@ def load_klines(
         if not parts:
             frames[sym] = pd.DataFrame(columns=_OHLCV_OUT_COLS)
             continue
-        sym_df = pd.concat(parts).sort_index()
-        sym_df = sym_df[~sym_df.index.duplicated(keep="first")]
+        sym_df = _on_bar_grid(pd.concat(parts).sort_index(), interval)
         ensure_dir(cache_path.parent)
         write_parquet(sym_df, cache_path)
         sliced = sym_df.loc[(sym_df.index >= s_ts) & (sym_df.index < e_ts)]

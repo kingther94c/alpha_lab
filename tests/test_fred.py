@@ -115,7 +115,7 @@ def test_load_cash_rate_ffills_fred_onto_a_tz_aware_grid(monkeypatch):
 
 def test_load_cash_rate_falls_back_to_the_year_table_when_fred_is_down(monkeypatch):
     def offline(*a, **k):
-        raise OSError("no network")
+        raise fred.httpx.ConnectError("no network")
 
     monkeypatch.setattr(fred, "load_series", offline)
     grid = pd.date_range("2023-12-31", periods=3, freq="D")
@@ -127,6 +127,15 @@ def test_load_cash_rate_falls_back_to_the_year_table_when_fred_is_down(monkeypat
     assert rate.tolist() == pytest.approx([0.0521 / 365, 0.0505 / 365, 0.0505 / 365])
     late, _ = fred.load_cash_rate(pd.date_range("2031-06-29", periods=2, freq="D"))
     assert late.tolist() == pytest.approx([fred.TBILL_FALLBACK_DEFAULT / 365] * 2)
+    with pytest.raises(fred.httpx.ConnectError):             # a pinned study never runs on the table
+        fred.load_cash_rate(grid, snapshot="2026-12-25")
+
+
+def test_an_html_page_from_fred_counts_as_fred_being_down(monkeypatch):
+    monkeypatch.setattr(fred.httpx, "get", lambda *a, **k: _Response("<!DOCTYPE html><html>maintenance"))
+    with pytest.raises(fred.httpx.HTTPError, match="no CSV"):
+        fred.load_series("DTB3")
+    assert fred.load_cash_rate(pd.date_range("2024-01-01", periods=2))[1] == "fallback piecewise"
 
 
 def test_load_cash_rate_accrues_the_calendar_days_between_bars(monkeypatch):

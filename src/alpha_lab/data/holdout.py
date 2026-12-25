@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +42,7 @@ class PMHoldout:
     allow: bool = False
 
     @classmethod
-    def from_config(cls, name: str = "crypto_intraday") -> "PMHoldout":
+    def from_config(cls, name: str = "crypto_intraday") -> PMHoldout:
         cfg = load_config(name)
         h = cfg.get("pm_holdout") or {}
         if "start" not in h or "end" not in h:
@@ -78,7 +78,7 @@ def _to_utc(index: pd.DatetimeIndex) -> pd.DatetimeIndex:
 def _append_audit(payload: dict[str, Any]) -> None:
     log_path = audit_log_path()
     ensure_dir(log_path.parent)
-    record = {"ts": datetime.now(tz=timezone.utc).isoformat(), **payload}
+    record = {"ts": datetime.now(tz=UTC).isoformat(), **payload}
     with log_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record) + "\n")
 
@@ -167,10 +167,12 @@ def mask_forward_labels(
     )
     # At row t, mask if any of in_hd[t+1..t+h] is True. Trick: rolling(h).max() at
     # row t = max of in_hd[t-h+1..t]; shift(-h) lifts it to row t-h, i.e. at
-    # original row t we then see max of in_hd[t+1..t+h].
+    # original row t we then see max of in_hd[t+1..t+h]. The last h rows have no complete window
+    # here; if the data ends inside the holdout, so does theirs.
     look_ahead = in_hd.rolling(horizon, min_periods=1).max().shift(-horizon)
+    look_ahead = look_ahead.fillna(in_hd.iloc[-1] if len(in_hd) else 0.0)
     out = fwd.copy()
-    out[look_ahead.fillna(0.0).astype(bool).to_numpy()] = float("nan")   # whole rows, Series or frame
+    out[look_ahead.astype(bool).to_numpy()] = float("nan")   # whole rows, Series or frame
     return out
 
 

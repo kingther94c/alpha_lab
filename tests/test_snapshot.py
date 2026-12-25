@@ -119,3 +119,40 @@ def test_load_series_from_a_snapshot_fetches_each_code_once(root, monkeypatch):
     assert again["DTB3"].dropna().tolist() == [5.0, 4.0]    # the stored series is the full one
     pd.testing.assert_frame_equal(fred.load_series("DTB3", snapshot="s1"), again[["DTB3"]])
     assert len(calls) == 2
+
+
+def test_an_interrupted_write_leaves_no_series_behind(root, monkeypatch):
+    df = pd.DataFrame({"x": [1.0]}, index=pd.to_datetime(["2024-01-02"]))
+
+    def dies_halfway(frame, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"PAR1 trunc")
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as m:
+        m.setattr(snapshot, "write_parquet", dies_halfway)
+        with pytest.raises(KeyboardInterrupt):
+            snapshot.write("s1", "fred", "X", df)
+    assert snapshot.read("s1", "fred", "X") is None
+    assert snapshot.write("s1", "fred", "X", df)["x"].tolist() == [1.0]
+
+
+def test_names_cannot_escape_or_collide(root):
+    with pytest.raises(ValueError, match="plain folder name"):
+        snapshot.read("..", "fred", "X")
+    df = pd.DataFrame({"x": [1.0]}, index=pd.to_datetime(["2024-01-02"]))
+    snapshot.write("s1", "fred", "A/B", df)
+    assert snapshot.read("s1", "fred", "A_B") is None
+
+
+def test_a_snapshot_does_not_keep_todays_unfinished_bar(root, monkeypatch):
+    today = pd.Timestamp.now("UTC").tz_localize(None).normalize()
+    raw = pd.DataFrame({"Close": [1.0, 2.0]}, index=[today - pd.Timedelta(days=1), today])
+    monkeypatch.setattr(yfl.yf, "download", lambda *a, **k: raw)
+    assert yfl.load_prices("BTC-USD", "2020-01-01", snapshot="s1")["BTC-USD"].tolist() == [1.0]
+
+
+def test_a_ticker_without_data_raises_on_a_live_download(yahoo, monkeypatch):
+    monkeypatch.setattr(yfl.yf, "download", lambda *a, **k: pd.DataFrame())
+    with pytest.raises(ValueError, match="KRUZ"):
+        yfl.load_prices("KRUZ", "2020-01-01")
