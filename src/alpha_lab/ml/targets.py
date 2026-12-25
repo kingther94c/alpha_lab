@@ -4,14 +4,16 @@ A label at decision time ``t`` is built only from bars ``t+1 .. t+horizon``. Pas
 ``holdout=`` and every label whose window reaches into the PM holdout is NaN, so a
 model fit before the holdout never sees a return from inside it.
 
-Forward returns live in :func:`alpha_lab.data.align.forward_returns` and its
-holdout-masked form :func:`alpha_lab.data.holdout.safe_forward_returns`.
+The strict rule here — NaN unless every bar of the window is present — is what
+separates :func:`forward_return` from :func:`alpha_lab.data.align.forward_returns`,
+which treats a missing return as zero.
 """
 
 from __future__ import annotations
 
 import pandas as pd
 
+from alpha_lab.data.align import forward_returns
 from alpha_lab.data.holdout import PMHoldout, mask_forward_labels
 
 Frame = pd.Series | pd.DataFrame
@@ -30,3 +32,30 @@ def forward_realized_variance(
         raise ValueError("horizon must be >= 1")
     fwd = (returns ** 2).rolling(horizon, min_periods=horizon).sum().shift(-horizon)
     return fwd if holdout is None else mask_forward_labels(fwd, horizon, holdout)
+
+
+def forward_return(returns: Frame, horizon: int, *, holdout: PMHoldout | None = None) -> Frame:
+    """Compounded simple return over the next ``horizon`` bars.
+
+    The value at ``t`` uses returns ``t+1 .. t+horizon`` and is NaN if any of them is
+    missing — before an asset's first bar, across a gap, in the last ``horizon`` rows.
+    """
+    if horizon < 1:
+        raise ValueError("horizon must be >= 1")
+    complete = returns.notna().rolling(horizon, min_periods=horizon).sum().shift(-horizon) == horizon
+    fwd = forward_returns(returns, horizon).where(complete)
+    return fwd if holdout is None else mask_forward_labels(fwd, horizon, holdout)
+
+
+def forward_return_rank(
+    returns: pd.DataFrame, horizon: int, *, holdout: PMHoldout | None = None
+) -> pd.DataFrame:
+    """Cross-sectional rank of the forward return, centred on zero and within ±0.5.
+
+    The label for a ranking model: which assets do better than the others over the next
+    ``horizon`` bars, whatever the market as a whole does. Ranked among the assets that
+    have a forward return on that date.
+    """
+    fwd = forward_return(returns, horizon, holdout=holdout)
+    n = fwd.notna().sum(axis=1)
+    return fwd.rank(axis=1).sub((n + 1) / 2, axis=0).div(n.where(n > 0), axis=0)

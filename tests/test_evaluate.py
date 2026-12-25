@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from alpha_lab.ml.evaluate import forecast_skill, qlike
+from alpha_lab.ml.evaluate import forecast_edge, forecast_skill, qlike
 
 
 def test_qlike_is_zero_when_right_and_harsher_on_under_forecasts():
@@ -37,3 +37,21 @@ def test_forecast_skill_uses_only_common_points_and_averages_across_assets():
     # Per-date means over the cells both have: model [2, 1, 1, 1], baseline [2, 2, 2, 2].
     assert out["loss"] == pytest.approx(1.25) and out["baseline_loss"] == pytest.approx(2.0)
     assert out["win_rate"] == pytest.approx(0.75) and out["n"] == 4
+
+
+def test_forecast_edge_measures_the_model_against_zero_and_against_the_baseline():
+    idx = pd.date_range("2015-01-31", periods=96, freq="ME")
+    rs = np.random.RandomState(1)
+    base = pd.Series(0.02 + 0.10 * rs.randn(96), index=idx)
+    model = base + 0.05 + 0.02 * rs.randn(96)
+    model.iloc[:3] = np.nan                                  # not yet forecast: dropped from both
+
+    out = forecast_edge(model, base, lags=1)
+    assert out["n"] == 93
+    assert out["edge"] == pytest.approx((model - base).mean())
+    assert out["score"] == pytest.approx(model.mean())
+    assert out["baseline_score"] == pytest.approx(base.iloc[3:].mean())
+    assert out["edge_t"] > 10 and out["score_t"] > 2 and out["win_rate"] == 1.0
+
+    worse = forecast_edge(base - 0.05, base)
+    assert worse["edge"] == pytest.approx(-0.05) and worse["win_rate"] == 0.0

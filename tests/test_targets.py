@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from alpha_lab.data.holdout import PMHoldout
-from alpha_lab.ml.targets import forward_realized_variance
+from alpha_lab.ml.targets import forward_realized_variance, forward_return, forward_return_rank
 
 
 def test_forward_realized_variance_sums_the_next_h_squared_returns():
@@ -39,3 +39,35 @@ def test_forward_realized_variance_masks_labels_that_reach_into_the_holdout():
     assert fwd_wide.loc[:"2022-12-28"].notna().all().all()
     assert fwd_wide.loc["2022-12-29":].isna().all().all()
     assert wide.notna().all().all()
+
+
+def test_forward_return_compounds_the_next_h_bars_and_is_nan_without_a_full_window():
+    r = pd.DataFrame({"a": [0.50, 0.10, 0.20, -0.10, 0.05], "b": [np.nan, np.nan, 0.01, 0.02, 0.03]})
+    fwd = forward_return(r, horizon=2)
+    # fwd[t] compounds r[t+1], r[t+2] — the 50% return of bar t itself is not in it.
+    assert fwd["a"].iloc[0] == pytest.approx(1.10 * 1.20 - 1)
+    assert fwd["a"].iloc[-2:].isna().all()
+    # "b" starts at bar 2: its first complete forward window belongs to bar 1.
+    assert fwd["b"].isna().tolist() == [True, False, False, True, True]
+    assert fwd["b"].iloc[1] == pytest.approx(1.01 * 1.02 - 1)
+
+
+def test_forward_return_rank_is_centred_and_ranks_only_assets_with_a_label():
+    r = pd.DataFrame({"a": [0.0, 0.03, 0.0], "b": [0.0, 0.01, 0.0], "c": [0.0, 0.02, 0.0],
+                      "d": [np.nan, np.nan, 0.0]})
+    rank = forward_return_rank(r, horizon=1)
+    # Bar 0 looks at bar 1: a best, c middle, b worst; d has no return there.
+    assert rank.iloc[0][["b", "c", "a"]].tolist() == pytest.approx([-1 / 3, 0.0, 1 / 3])
+    assert np.isnan(rank.iloc[0]["d"])
+    assert rank.iloc[0].sum() == pytest.approx(0.0)
+    assert rank.iloc[-1].isna().all()
+
+
+def test_forward_return_rank_is_masked_at_the_holdout():
+    idx = pd.date_range("2022-12-20", periods=20, freq="D")
+    rs = np.random.RandomState(0)
+    r = pd.DataFrame(rs.randn(20, 6) * 0.01, index=idx)
+    ho = PMHoldout(pd.Timestamp("2023-01-01", tz="UTC"), pd.Timestamp("2024-01-01", tz="UTC"))
+    rank = forward_return_rank(r, horizon=3, holdout=ho)
+    assert rank.loc[:"2022-12-28"].notna().all().all()
+    assert rank.loc["2022-12-29":].isna().all().all()

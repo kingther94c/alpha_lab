@@ -1,8 +1,10 @@
 """Forecast evaluation: does a model beat its naive baseline out of sample?
 
-A forecast earns a backtest only after it does. Compare per-observation losses of the
-model and of the baseline on the same out-of-sample points — squared error against a
-zero / historical-mean forecast for returns, QLIKE against EWMA for variance.
+A forecast earns a backtest only after it does. Compare the model and the baseline on
+the same out-of-sample points: per-observation losses with :func:`forecast_skill`
+(squared error against a zero / historical-mean forecast for returns, QLIKE against EWMA
+for variance), or per-date scores where higher is better with :func:`forecast_edge`
+(rank IC against a momentum rank).
 """
 
 from __future__ import annotations
@@ -58,6 +60,39 @@ def forecast_skill(
         "baseline_loss": float(base.mean()),
         "skill": float(1.0 - model.mean() / base.mean()),
         "dm_t": newey_west_tstat(diff, lags=lags),
+        "win_rate": float((by_period > 0).mean()),
+        "n": int(len(diff)),
+    }
+
+
+def forecast_edge(
+    score: pd.Series, baseline_score: pd.Series, *, lags: int | None = None, freq: str = "YE"
+) -> dict[str, float]:
+    """Compare a model's per-date score with a baseline's, where higher is better.
+
+    For scores such as the cross-sectional rank IC (:func:`alpha_lab.analytics.factor.ic_series`).
+    Only dates where both exist are used.
+
+    Returns
+    -------
+    ``score`` / ``baseline_score`` : mean scores.
+    ``score_t`` : Newey-West t-stat of the model's own mean score — is it above zero?
+    ``edge`` : mean of (model minus baseline).
+    ``edge_t`` : Newey-West t-stat of that difference — is it above the baseline?
+        Pass ``lags`` = label horizon - 1 (in rows) when labels overlap.
+    ``win_rate`` : share of ``freq`` periods in which the model's mean score is higher.
+    ``n`` : number of dates compared.
+    """
+    both = score.notna() & baseline_score.reindex(score.index).notna()
+    model, base = score[both], baseline_score.reindex(score.index)[both]
+    diff = model - base
+    by_period = diff.groupby(pd.Grouper(freq=freq)).mean().dropna()
+    return {
+        "score": float(model.mean()),
+        "score_t": newey_west_tstat(model, lags=lags),
+        "baseline_score": float(base.mean()),
+        "edge": float(diff.mean()),
+        "edge_t": newey_west_tstat(diff, lags=lags),
         "win_rate": float((by_period > 0).mean()),
         "n": int(len(diff)),
     }
