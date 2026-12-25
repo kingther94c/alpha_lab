@@ -11,7 +11,7 @@ The project has **two legs**:
 - **Research — `src/alpha_lab/`** — *finds* edges (data, features, backtests, strategies). Notebook-first.
 - **Execution — `src/quant_bot_manager/`** — *runs* edges as live/paper trading bots (brokers, runner, CLI) and monitors/controls them via a Streamlit cockpit.
 
-The handoff is a **strategy's target-weight function**: research produces it (e.g. `alpha_lab.backtest.crypto_book`), a `quant_bot_manager` *strategy* adapts it to live data, and a *bot* (strategy + broker) trades it. Keep the legs decoupled — **execution imports research, never the reverse.**
+The handoff is a **strategy's target-weight function**: research produces it (e.g. `alpha_lab.strategies.crypto_book`), a `quant_bot_manager` *strategy* adapts it to live data, and a *bot* (strategy + broker) trades it. Keep the legs decoupled — **execution imports research, never the reverse.**
 
 **Operator's guide:** [docs/research_to_execution.md](docs/research_to_execution.md) — the end-to-end research→execution workflow. One-click mock stack (demo funds): `make demo-up` (or `& D:\conda\envs\py313\python.exe scripts\demo.py up`) → bot + cockpit at http://localhost:8501; `make demo-down` to stop.
 
@@ -19,7 +19,7 @@ The handoff is a **strategy's target-weight function**: research produces it (e.
 
 - **Python**: 3.13 via conda env `py313`. Interpreter: `D:\conda\envs\py313\python.exe`.
 - Do NOT rely on `python` / `py` in PATH — they resolve to a dead Microsoft Store stub on this machine. Use the full interpreter path (or `conda activate py313`).
-- Editable install from repo root: `& D:\conda\envs\py313\python.exe -m pip install -e .`. Without this, `import alpha_lab` fails in notebooks and tests.
+- Editable install from repo root: `& D:\conda\envs\py313\python.exe -m pip install -e ".[dev,execution]"`. Without this, `import alpha_lab` fails in notebooks and tests. Extras: `execution` (ccxt, streamlit — the bot + cockpit), `ml` (lightgbm), `dev` (pytest, ruff; includes `execution` because the tests cover both legs).
 - Run tests / scripts through the same interpreter, e.g. `& D:\conda\envs\py313\python.exe -m pytest -q`.
 
 See [AGENTS.md](AGENTS.md) for the full agent rule set.
@@ -40,7 +40,8 @@ See [AGENTS.md](AGENTS.md) for the full agent rule set.
 | Source-specific data loader                      | `src/alpha_lab/data/`               |
 | Feature transform (zscore, rank, winsorize, …)   | `src/alpha_lab/features/`           |
 | Return / factor IC / risk analytics              | `src/alpha_lab/analytics/`          |
-| Backtest engine or signal runner                 | `src/alpha_lab/backtest/`           |
+| Backtest engine, cost scenarios, metrics         | `src/alpha_lab/backtest/`           |
+| A named strategy's target-weight function        | `src/alpha_lab/strategies/`         |
 | Portfolio construction / optimization            | `src/alpha_lab/portfolio/`          |
 | Rolling regression / regime classifier           | `src/alpha_lab/stats/`              |
 | ML pipelines / feature engineering for models    | `src/alpha_lab/ml/`                 |

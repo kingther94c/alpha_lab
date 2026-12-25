@@ -6,7 +6,8 @@ going live is hard-gated (last section).
 
 > **Interpreter.** Every `python` below means the project env. Either `conda activate py313` first, or
 > substitute the full path `D:\conda\envs\py313\python.exe` for `python`. Run from the repo root, with
-> the package importable (`python -m pip install -e .`, or prefix commands with `PYTHONPATH=src`).
+> the package importable (`python -m pip install -e ".[dev,execution]"`, or prefix commands with
+> `PYTHONPATH=src`).
 
 ---
 
@@ -20,7 +21,7 @@ going live is hard-gated (last section).
 
 - **One-way dependency:** execution imports research, **never the reverse**.
 - **One source of truth per strategy:** the same function computes weights for the backtest, the
-  holdout eval, *and* live execution — so they can't drift. (P7 example: `alpha_lab.backtest.crypto_book`.)
+  holdout eval, *and* live execution — so they can't drift. (P7 example: `alpha_lab.strategies.crypto_book`.)
 - **The handoff is a function**, not a file dump: research produces `latest_target_weights(...) -> Series`.
 
 ---
@@ -29,7 +30,7 @@ going live is hard-gated (last section).
 
 ```bash
 conda activate py313
-python -m pip install -e .          # editable install so `import alpha_lab` / `quant_bot_manager` work
+python -m pip install -e ".[dev,execution]"   # both legs importable; `execution` = ccxt + streamlit
 cp .env.example .env                # then add keys (see below); .env is gitignored
 ```
 
@@ -57,16 +58,18 @@ Notebook-first; lift reusable logic into `src/alpha_lab/`. The loop:
    No future info in signals, no same-bar signal→execution, no full-sample normalization, trailing
    windows only. (Or invoke the `auditing-for-leakage` skill.)
 5. **Cost of cash** — report **excess of cash**: charge `rf_t · gross_long_notional` (financing) on top
-   of commissions/slippage/funding. A flat book earns the risk-free hurdle, not zero.
+   of commissions/slippage/funding. A flat book earns the risk-free hurdle, not zero. Pass
+   `cash_rate=` to `run_backtest` (rate from `alpha_lab.data.loaders.fred.load_daily_cash_rate`) and the
+   engine nets it for you.
 6. **Out-of-sample / holdout** — the moment of truth. **Design and select on in-sample only**; look at
    the PM holdout **once**. Pattern: `notebooks/90_crypto_intraday/eval_holdout_2026.py` (releases the
    lock under audit via `PMHoldout(..., allow=True)`).
 7. **Write a decision record** in `docs/research_decisions/…` — research question, mechanism, results,
    robustness, failure modes, verdict (`accept_monitoring` / etc.). See the P7 record for the template.
-8. **Lift to the package** — once the logic is real, move it to `src/alpha_lab/backtest/<name>.py` as the
+8. **Lift to the package** — once the logic is real, move it to `src/alpha_lab/strategies/<name>.py` as the
    single source of truth, exposing a `latest_target_weights(data, method=...) -> Series`.
 
-**Worked example this repo carries — P7 crypto book** (`src/alpha_lab/backtest/crypto_book.py`): 5
+**Worked example this repo carries — P7 crypto book** (`src/alpha_lab/strategies/crypto_book.py`): 5
 low-correlation sleeves (carry / trend / XS-mom / funding-contra / macro), combined equal-capital. Improve
 it with the same loop — e.g. the S5 vol-target fix: `notebooks/90_crypto_intraday/fix_s5.py` selects a
 variant **in-sample**, `rebuild_v3_artifacts.py` + `render_multi_strategy_report.py` regenerate the HTML
@@ -79,7 +82,7 @@ report from the source of truth, `eval_holdout_2026.py` reports the OOS once.
 Research exposes one function; execution consumes it. For P7:
 
 ```python
-from alpha_lab.backtest import crypto_book as cb
+from alpha_lab.strategies import crypto_book as cb
 bd  = cb.load_book_data("2022-01-01", "2025-12-31")   # or the live feed (below)
 tgt = cb.latest_target_weights(bd, method="equal_capital")   # Series: BTC.s, ETH.p, … -> weight
 ```

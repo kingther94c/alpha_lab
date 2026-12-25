@@ -42,7 +42,7 @@ Lives in `configs/` if shared, or `data/private/` if proprietary.
 - `proxy_ticker` — backfill ticker before `start_date` (e.g. DBMF → SG_Trend)
 - `weight_cap`, `weight_floor` — per-name constraints
 - Family-of-mappings (e.g. `signal_etf`, `long_1x_etf`, `inverse_1x_etf` for
-  sector-momentum) follow `alpha_lab.backtest.sector_momentum.UNIVERSE_COLUMNS`.
+  sector-momentum) follow `alpha_lab.strategies.sector_momentum.UNIVERSE_COLUMNS`.
 
 **Rules:**
 
@@ -167,10 +167,12 @@ The output of portfolio construction; the input to the backtest engine.
 |-----------------|---------------------|-----------------------------------------------|
 | `weights`       | wide DataFrame      | same index as `asset_returns`, lagged 1      |
 | `asset_returns` | wide DataFrame      | per-asset returns over the backtest window    |
-| `returns`       | Series              | net portfolio return (after costs)            |
+| `returns`       | Series              | net portfolio return: gross − costs − funding − financing |
 | `gross_returns` | Series              | gross portfolio return (before costs)         |
 | `turnover`      | Series              | per-period one-way turnover (fraction)        |
-| `costs`         | Series              | per-period cost drag (fraction)               |
+| `costs`         | Series              | per-period commission + slippage drag         |
+| `funding_costs` | Series              | per-period perp funding paid (0 without `funding`) |
+| `financing_costs` | Series            | per-period cost of cash (0 without `cash_rate`) |
 | `equity`        | Series (property)   | wealth index from `returns`, starts at 1      |
 
 **Rules:**
@@ -179,6 +181,9 @@ The output of portfolio construction; the input to the backtest engine.
   `(1 + r).cumprod()`).
 - `turnover` is **one-way** (half-sum of |Δw|); a 100% portfolio swap is
   `1.0`, not `2.0`.
+- `returns` is **excess of cash only when `cash_rate` was passed** to
+  `run_backtest` (`meta["has_financing"]` says which). Financing is
+  `cash_rate × gross-long held weight`; shorts are not credited.
 - If you build a new portfolio helper, make sure the resulting weight panel
   yields a sensible turnover after `run_backtest` — the engine does
   forward-fill between rebalance dates.
@@ -209,6 +214,7 @@ All values are fractions (e.g. `Sharpe = 0.84`, `MaxDD = -0.18`,
   must also subtract financing — the risk-free rate (3M T-bill / SOFR) on the
   deployed/borrowed capital — not only commissions, slippage, and funding.
   Otherwise the headline overstates the edge (see `research_decisions/crypto_intraday/P6` §6b).
+  `run_backtest(..., cash_rate=...)` does this; summarize its `returns`.
 - Confidence intervals / t-stats for overlapping-return strategies need
   Newey-West (todo: `stats/tests.py`). Until then, report `NPeriods` honestly
   and call out the overlap.
@@ -264,7 +270,7 @@ parts:**
 | Return panel      | `analytics.returns.simple_returns`           | analytics, portfolio, backtest                    |
 | Forward returns   | `data.align.forward_returns`                 | `analytics.factor.ic`, IC studies                 |
 | Signal panel      | notebook + `features.transforms` + `analytics.factor` | `portfolio.*`                            |
-| Weight panel      | `portfolio.long_only` / `active_mv` / etc.   | `backtest.vector.run_backtest`                    |
+| Weight panel      | `portfolio.long_only` / `active_mv` / `strategies.*` | `backtest.vector.run_backtest`            |
 | BacktestResult    | `backtest.vector.run_backtest`               | `backtest.metrics`, `reporting.charts`            |
 | Performance summary | `backtest.metrics.summary`                 | decision record, notebook table                   |
 | Monthly table     | `backtest.metrics.monthly_table`             | `reporting.charts.heatmap_monthly`                |

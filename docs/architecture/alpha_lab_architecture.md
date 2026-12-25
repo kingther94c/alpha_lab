@@ -14,7 +14,8 @@ with concrete ownership rules per directory.
 configs/     reusable settings           — YAML, small, project-wide knobs
 data/        the data lake               — raw / interim / features / results / private
 notebooks/   the research interface      — one story per notebook, thin orchestration
-src/alpha_lab/   the reusable package    — small, pure, typed, tested helpers
+src/alpha_lab/   the research package    — small, pure, typed, tested helpers
+src/quant_bot_manager/   the execution leg — bots, brokers, runner, cockpit (imports research, never the reverse)
 reports/     rendered artifacts          — gitignored HTML / PDF outputs
 docs/        durable project knowledge   — architecture, contracts, decisions, backlog
 tests/       safety net for src/         — fast pytest, no I/O, no networks
@@ -83,6 +84,7 @@ Folder convention so the listing stays browsable:
 60_ml/                      (reserved) ML pipelines
 70_llm/                     (reserved) LLM extraction / summarization
 80_event_study/             event-windowed analyses
+90_crypto_intraday/         Binance BTC/ETH engagement (P0–P7) + its report scripts
 _templates/                 reusable starting points (see below)
 ```
 
@@ -186,11 +188,11 @@ align / calendars (data/align, data/calendars)
 features.transforms / analytics.factor
    │  signal panel (or factor + forward returns)
    ▼
-portfolio.* (long_only / active_mv / vol_target)
+portfolio.* (long_only / active_mv / vol_target)   ·   strategies.* (a named book)
    │  target-weight panel
    ▼
-backtest.vector.run_backtest
-   │  BacktestResult (returns, weights, turnover, costs)
+backtest.vector.run_backtest   (+ cost scenario, funding, cash_rate)
+   │  BacktestResult (returns, weights, turnover, costs, funding, financing)
    ▼
 backtest.metrics.summary + reporting.charts
    │  performance summary + figures
@@ -199,6 +201,11 @@ results/ + reports/ + research_decisions/
 ```
 
 Every arrow has a shape contract in `docs/contracts/research_artifacts.md`.
+
+`strategies/` holds the named weight functions (`crypto_book`, `congress_book`, sector and
+country momentum). A strategy composes loaders, features and portfolio helpers and exposes
+`latest_target_weights` when it is meant to be traded; `backtest/` is the engine only and
+never imports a strategy.
 When a study breaks the data flow, that's usually a signal the new step
 needs a home in `src/`.
 
@@ -218,6 +225,7 @@ Every reusable helper or new study must consider:
 | Overlapping-return t-stats        | Use Newey-West / block-bootstrap (see `stats/`)         |
 | Hidden beta                       | Report active stats vs benchmark, factor decomposition  |
 | Turnover / cost blindness         | Always include cost drag in `backtest.vector`; report   |
+| Free leverage / cost of cash      | Pass `cash_rate=` to `run_backtest`; report excess      |
 | Regime dependency                 | Diagnose performance in vol / drawdown regimes          |
 | Capacity                          | Report leg-level dollar size & implied ADV utilization  |
 

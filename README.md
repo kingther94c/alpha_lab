@@ -1,6 +1,7 @@
 # alpha_lab
 
-A personal investment-research workbench. **Notebook-first, package-backed.**
+A personal quant workbench in two legs: **research** (`src/alpha_lab/`, notebook-first,
+package-backed) finds edges; **execution** (`src/quant_bot_manager/`) runs them as paper/live bots.
 
 Scope:
 - Backtesting, cross-sectional factor research, exposure comparison
@@ -13,13 +14,15 @@ Scope:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
+pip install -e ".[dev]"            # both legs + pytest/ruff (dev includes the execution extra)
 ```
 
-Optional extras:
+Extras:
 
 ```bash
-pip install -e ".[backtesting]"    # backtrader, vectorbt
+pip install -e ".[execution]"      # ccxt, streamlit — the bot + cockpit (quant_bot_manager)
+pip install -e ".[ml]"             # lightgbm — the ML notebooks
+pip install -e ".[backtesting]"    # backtrader (cross-check tests skip without it), vectorbt
 pip install -e ".[optimization]"   # cvxpy, riskfolio-lib
 pip install -e ".[llm]"            # anthropic, openai, tiktoken
 ```
@@ -36,8 +39,11 @@ data/
   private/       local-only secrets, fixtures, private downloads (fully gitignored)
 notebooks/       exploratory work (00_sandbox.ipynb + topic subfolders)
 reports/         rendered reports (gitignored contents)
-src/alpha_lab/   reusable package code
-tests/           minimal tests for core helpers
+src/alpha_lab/           research package (see "Package modules")
+src/quant_bot_manager/   execution leg: strategies / brokers / core runner / ui / cli
+scripts/         one-click demo stack, report generators
+docs/            architecture, contracts, decision records, roadmap
+tests/           fast tests for the load-bearing helpers (no network)
 ```
 
 ## Quickstart
@@ -79,14 +85,26 @@ make demo-up                         # start mock bot + cockpit
 
 ## Package modules
 
-- `utils/` — path, config, cache, logging helpers
-- `data/` — data loaders (stubs; fill in per-source later)
-- `features/` — transforms (zscore, winsorize, rank)
-- `analytics/` — returns, factor (IC / quantile), risk
-- `backtest/` — placeholder for signal backtests
-- `portfolio/` — placeholder for optimization
-- `stats/` — rolling regression etc.
-- `ml/`, `llm/`, `reporting/` — placeholders for future growth
+The research pipeline is `data → features → weights → backtest → decision`:
+
+- `data/` — loaders (yfinance, FRED incl. the cash rate, Binance Vision klines + funding,
+  congressional disclosures, Polymarket, local files), calendars, alignment / forward returns /
+  OHLCV resampling, and the audited PM-holdout lock
+- `features/` — transforms (zscore, winsorize, rank, train-only `Standardizer`) and the leak-safe
+  intraday feature set
+- `portfolio/` — equal-weight / inverse-vol / momentum / mean-variance weights, vol targeting
+- `strategies/` — named target-weight functions: the P7 crypto book, the congressional-flow book,
+  sector and country momentum
+- `backtest/` — the vectorized engine (1-bar lag, commission, slippage, funding, cost of cash),
+  cost scenarios, metrics, an optional Backtrader cross-check
+- `analytics/` — returns, IC, risk contributions, event study
+- `stats/` — rolling OLS; bootstrap Sharpe CI, deflated Sharpe, Newey-West t-stat
+- `ml/` — walk-forward and purged K-fold splitters, block bootstrap (forecast layer: see roadmap)
+- `reporting/` — plotly charts
+- `utils/` — paths, config, cache, logging
+- `llm/` — placeholder
+
+Execution (`src/quant_bot_manager/`) imports research, never the reverse.
 
 ## Testing
 

@@ -1,6 +1,7 @@
-# alpha_lab helper roadmap
+# alpha_lab roadmap
 
-Each milestone is a thin, useful layer. Only build the next one when the previous one has actually been used in real research. Skip anything that doesn't earn its keep.
+Each step is a thin, useful layer. Build the next one only when the previous one has
+been used in real research. Skip anything that doesn't earn its keep.
 
 Guiding rules (from CLAUDE.md):
 - Small pure functions > frameworks.
@@ -9,134 +10,134 @@ Guiding rules (from CLAUDE.md):
 
 ---
 
-## v0.2 — Make real research possible
+## Where the package is (2026-12)
 
-**Theme:** go from "empty package" to "can run a full ETF signal backtest end-to-end."
+| Area | Built | Not built |
+|------|-------|-----------|
+| **Data** | yfinance, FRED (incl. the daily cash rate), Binance Vision klines + funding, congressional disclosures, Polymarket, local files; calendars; alignment, forward returns, OHLCV resampling; PM-holdout lock with audit log | A shared price cache. yfinance and FRED are re-downloaded on every run, so a result is not reproducible once a vendor revises history |
+| **Features** | zscore / winsorize / rank, train-only `Standardizer`, a leak-safe intraday feature set (truncation-tested) | A daily / monthly feature set for ETFs and futures (trend, carry, vol, macro) |
+| **Forecasting** | Splitters (walk-forward, purged K-fold), block bootstrap | Labels, walk-forward fit/predict, evaluation against baselines. The loop lives in notebooks 30 and 40 |
+| **Portfolio** | Equal / inverse-vol / momentum / mean-variance weights, active MV, vol target | Forecast → weights; risk parity |
+| **Backtest** | Vector engine: 1-bar lag, commission, per-symbol slippage, perp funding, cost of cash; cost scenarios; metrics; Backtrader cross-check | A record of runs (how many configurations were tried) |
+| **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum | — |
+| **Analytics / stats** | Returns, scalar IC, risk contributions, CVaR, event study; rolling OLS; bootstrap Sharpe CI, deflated Sharpe, Newey-West t-stat | IC time series, quantile returns, decay; exposure; regimes |
+| **Reporting** | Plotly equity / drawdown / monthly heatmap | A shared HTML report renderer (two per-study scripts exist) |
+| **Execution** | `quant_bot_manager`: Binance broker (demo / testnet / gated live), runner, SQLite store, risk kill-switch, Streamlit cockpit, CLI | — |
 
-### `data/`
-- `loaders.yfinance.load_prices(tickers, start, end)` → wide adj-close DataFrame. Use as default source first.
-- `loaders.fred.load_series(codes, start, end)` → wide macro DataFrame (rates, spreads, CPI).
-- `loaders.local.load_parquet_dir(path, pattern)` → concat local files (for manual pulls / IBKR exports later).
-- `calendars.py`: `trading_days(start, end, calendar="NYSE")`, `rebalance_dates(index, freq)`. Use `pandas_market_calendars` only if a simple pandas `bdate_range` isn't enough.
-- `align.py`: `align_prices(df, calendar)`, `forward_returns(returns, horizon)`.
+What the research so far says about where to aim (`docs/research_decisions/`):
 
-### `backtest/`
-- `vector.py`:
-  - `run_backtest(signals, prices, *, rebalance, costs_bps, slippage_bps, initial_capital) -> BacktestResult`
-  - Signals → target weights → realized pnl with costs. Vectorized pandas. No loops over dates unless needed.
-- `metrics.py`: `summary(returns)` → dict of CAGR, ann vol, Sharpe, Sortino, Calmar, max DD, hit rate, turnover. Plus `monthly_table(returns)`.
-- `BacktestResult` dataclass: `weights`, `returns`, `turnover`, `pnl_by_asset`, `summary`.
+- Intraday (5m / 1h) technical and ML signals on BTC/ETH — killed by costs.
+- Congressional flow expressed through sector ETFs — no edge.
+- The daily five-sleeve crypto book — the only thing that reached paper trading.
 
-### `reporting/` (keep thin)
-- `charts.py`: `equity_curve(r)`, `drawdown(r)`, `heatmap_monthly(r)` — plotly defaults from `configs/reporting.yaml`.
-
-### Tests
-- `test_backtest_vector.py`: buy-and-hold on flat/upward prices matches expected pnl; rebalance + cost reduces pnl correctly.
-- `test_metrics.py`: known return streams give expected Sharpe / DD.
-- `test_calendars.py`: rebalance_dates honors monthly/quarterly freq.
-
-### Exit criteria
-- `notebooks/10_backtest/01_simple_cross_asset_momentum.ipynb` exists and runs top-to-bottom using only package helpers.
+The edge available to one person is daily-to-monthly and low-turnover, on a few dozen
+liquid instruments.
 
 ---
 
-## v0.3 — Factor depth, exposure comparison, portfolio construction
+## The plan: one pipeline, with a forecast in the middle
 
-**Theme:** beyond one backtest — systematic factor evaluation + exposure/risk attribution + constrained portfolios.
+Today a "signal" is already a weight panel, so there is no forecast to evaluate on its
+own. The refactor makes the pipeline explicit:
 
-### `analytics/factor.py` (upgrade)
-- `ic_timeseries(factor_df, fwd_returns_df, method="pearson"|"spearman")` → daily IC Series.
-- `quantile_returns(factor_df, fwd_returns_df, n=5, weighting="equal"|"cap")` → wide DataFrame of per-quantile returns + long-short spread.
-- `turnover(factor_df, n=5)` → per-period portfolio turnover by quantile.
-- `information_decay(factor_df, returns_df, horizons=[1,5,21,63])` → DataFrame of IC vs horizon.
-- `neutralize(factor_df, exposures_df)` → residual factor after regressing out exposures (sector, beta).
+```
+data → features → forecast → weights → backtest → decision record → (execution)
+```
 
-### `analytics/exposure.py` (new)
-- `active_weights(portfolio_w, benchmark_w)` → weight gap.
-- `active_exposure(portfolio_w, factor_loadings)` → portfolio × factor exposures.
-- `active_exposure_vs_bench(port_w, bench_w, factor_loadings)` → active factor bets.
+### Step 0 — installable, docs true ✅ 2026-12
 
-### `analytics/risk.py` (upgrade)
-- `ledoit_wolf_cov(returns)` via sklearn.
-- `pca_factor_cov(returns, n_factors=5)` → statistical factor cov decomposition.
-- `factor_risk_decomp(weights, loadings, factor_cov, specific_var)` → % risk from each factor + specific.
-- `stress_pnl(weights, shocks)` → shock dict → pnl.
+- `pyproject.toml` packages both legs; `execution` (ccxt, streamlit) and `ml` (lightgbm)
+  extras declared; `dev` includes `execution`; unused `polars` dropped.
+- README, this roadmap, architecture, contracts and package docstrings describe what exists.
 
-### `portfolio/` (new content)
-- `weights.py`: `equal_weight`, `inverse_vol`, `risk_parity` (simple Newton iteration), `min_variance`.
-- `optimize.py` (opt extra `optimization`): `mean_variance(mu, cov, *, bounds, sector_caps, turnover_budget)` via cvxpy. Returns weights + diagnostics.
-- `constraints.py`: tiny helpers that build cvxpy constraint lists (`box`, `sector_cap`, `turnover_cap`, `beta_neutral`).
+### Step 1 — structure, no behaviour change ✅ 2026-12
 
-### `stats/` (extend)
-- `regression.newey_west(y, X, lags)` → HAC SE wrapper.
-- `regime.py`: `vol_regimes(returns, n=3)` via `GaussianMixture` on rolling vol; `regime_conditional_stats(returns, regimes)`.
+- `backtest/` is the engine only; named strategies moved to `strategies/`.
+- Cost of cash is in the engine (`run_backtest(cash_rate=)`), with one cash-rate loader
+  (`fred.load_daily_cash_rate`) instead of a copy per book.
+- `CostScenario` and `resample_ohlcv` lifted out of the crypto notebooks.
+- The P7 book is pinned by a snapshot + no-lookahead test.
 
-### Tests
-- `test_factor_pipeline.py`: synthetic factor with known correlation → IC and quantile spread match expectation.
-- `test_risk_decomp.py`: components sum to portfolio variance.
-- `test_portfolio_weights.py`: equal/inverse-vol sum to 1; risk parity equalizes RC within tolerance.
+Checked by: both books bit-identical before/after on synthetic data, the P7 book
+bit-identical on real 2022–2025 data, and the five edited notebooks reproducing their
+previous outputs.
 
-### Exit criteria
-- `notebooks/20_factor_research/01_value_momentum_pipeline.ipynb` runs a full IC + quantile + decay study.
-- `notebooks/30_exposure/01_portfolio_vs_benchmark.ipynb` produces an active-exposure chart.
+### Step 2 — data foundation
 
----
+- **A price cache with a snapshot date.** One accessor that writes parquet under
+  `data/interim/prices/<source>/<snapshot>/` and reads it back; a study names the
+  snapshot it used. Covers yfinance and FRED (Binance Vision is already cached).
+- **One timezone convention at the boundary.** UTC, tz-aware, inside the package. Today
+  each book patches the naive yfinance / FRED index by hand.
+- **Cash-rate day count.** `load_daily_cash_rate` returns a per-calendar-day rate; give it
+  the bar grid's day count so a trading-day book is not undercharged (backlog risk 7).
 
-## v0.4 — ML pipelines, LLM tooling, reports
+Exit: the P7 book and one ETF notebook run twice from the same snapshot, offline, with
+identical numbers.
 
-**Theme:** scale up repeatable workflows — ML experiments, LLM-assisted extraction, one-command reports.
+### Step 3 — forecast layer
 
-### `ml/` (new content)
-- `splits.py`: `expanding_window_splits(index, n_splits, min_train)`, `purged_kfold(index, k, embargo)`.
-- `features.py`: leak-safe builders — `lag(df, k)`, `rolling_stat(df, win, fn)`, `cs_rank(df)` (wraps `features.transforms`).
-- `pipelines.py`: `fit_predict_oos(model, X, y, splits)` → OOS predictions aligned to index.
-- `eval.py`: `ic_by_fold`, `stability_report`, `feature_importance_summary` (works with sklearn / LightGBM-compatible estimators).
+- **Contract — forecast panel.** Wide frame, index = decision time, columns = asset,
+  value = an out-of-sample prediction of a named target over a stated horizon. Only a
+  walk-forward run may produce one.
+- `ml/targets.py` — forward return, forward realized vol, cross-sectional rank of forward
+  return; holdout-masked (wraps `data.align.forward_returns` and
+  `data.holdout.safe_forward_returns`).
+- `ml/walk_forward.py` — the fit → standardize-on-train → predict-OOS loop, lifted from
+  notebooks 30 and 40.
+- `ml/evaluate.py` — skill against a naive baseline (OOS R² vs zero / historical mean,
+  QLIKE vs EWMA for volatility, rank IC by fold) and stability across folds.
+- `analytics/factor.py` — IC time series, quantile returns, decay.
+- `portfolio/` — forecast → weights (rank → tilt; vol forecast → sizing scalar).
+- **Run log.** Append-only `data/results/runs.jsonl` (config, data snapshot, metrics), the
+  same pattern as the PM-holdout audit log, so the deflated Sharpe gets an honest trial
+  count instead of one counted by hand.
+- **Rule.** A model reaches the backtester only after it beats its naive baseline out of
+  sample — the P3 rule, made general.
 
-### `stats/` (extend)
-- `tests.py`: batch `adfuller`, `kpss`, Ljung–Box on a DataFrame; returns tidy results DataFrame.
-- `cointegration.py`: pairwise Engle–Granger / Johansen shortcut.
+Exit: one notebook under `notebooks/60_ml/` takes a target end to end and closes with a
+decision record.
 
-### `llm/` (new content; all opt-in via `[llm]` extra)
-- `clients.py`: `anthropic_client()` / `openai_client()` with default prompt caching headers, retry, token counting via tiktoken.
-- `extract.py`:
-  - `extract_from_pdf(path, schema)` — PDF → structured dict using a caching-aware prompt.
-  - `extract_from_url(url, schema)` — fetch + clean HTML + extract.
-- `summarize.py`: `summarize_notes(texts, style="bullet"|"memo")` with citation preservation.
-- `prompts/` directory: versioned prompt templates as plain `.txt` / `.md`.
+### First studies on the forecast layer (proposed, not decided)
 
-### `reporting/` (upgrade)
-- `tables.py`: `summary_table(result)` styled DataFrame; `regime_table(stats_df)`.
-- `render.py`: `render_html(title, sections)` → single-file HTML with embedded plotly figs. Writes to `reports/`.
-- `templates/`: one minimal factor-study template and one backtest template.
+In order of how predictable the target is:
 
-### `utils/` (extend)
-- `cache.py`: add `cached_json(key, builder)` + TTL option for LLM calls.
-- `io.py` (new): `read_any(path)` dispatching on extension (parquet / csv / json); `atomic_write` helper.
+1. **Volatility → position sizing.** Forecast next-period realized vol for the ETF and
+   crypto universes; baseline EWMA. Judged by QLIKE and by whether a vol-targeted book's
+   Sharpe / drawdown improves. Directly reusable by the P7 book's S5 and risk-budget sizing.
+2. **Cross-sectional ranking.** Monthly rank of a few dozen ETFs from trend, carry, vol
+   and macro features; baseline 12-1 momentum.
+3. **Regime probability** as an on/off or de-risking switch.
 
-### Tests
-- `test_splits.py`: purged K-fold actually embargoes; train/test don't overlap.
-- `test_llm_clients.py`: monkeypatched SDK call — verifies cache-control headers are set.
-- `test_report_render.py`: `render_html` emits a file with expected sections.
-
-### Exit criteria
-- `notebooks/60_ml/01_xgb_signal_oos.ipynb` runs an OOS ML signal with purged K-fold and emits an HTML report.
-- `notebooks/70_llm/01_fund_page_extract.ipynb` pulls structured data from a fund fact sheet PDF.
+Single-asset direction comes last: it is the least predictable target and the one the
+intraday study already failed on.
 
 ---
 
-## What is deliberately **not** on this roadmap
+## Parked from the earlier roadmap
+
+Build only when a study needs it: exposure analytics (`analytics/exposure.py`), shrinkage /
+PCA covariance and factor risk decomposition, a cvxpy optimizer with constraints, regime
+classifiers, cointegration tests, the LLM extraction tooling, a shared HTML report renderer.
+
+## Deliberately not on this roadmap
 
 - Security master / ticker mapping service.
-- Live order routing.
 - CI / pre-commit / Docker.
 - A config framework beyond YAML + `load_config`.
-- A plugin or registry system.
-- Unified "BaseStrategy" or "BaseFactor" abstract classes.
+- Unified `BaseStrategy` or `BaseFactor` abstract classes.
+- Adopting an external research framework wholesale. The universe is a few dozen
+  multi-asset instruments plus perps with funding, and the parts worth keeping here
+  (holdout audit, cost of cash, the research → execution handoff) are the repo's own.
+- Building around time-series foundation models. Published out-of-sample results on daily
+  returns are negative; one may be tried as a candidate model for the volatility target.
 
-Add any of these only if a concrete research need actually forces them.
+Live order routing and a bot registry used to be on this list. Both now exist in the
+execution leg (`quant_bot_manager`), behind the real-money gates in AGENTS.md.
 
 ---
 
 ## Sequencing note
 
-Each version should ship alongside **one notebook in the matching topic folder** that exercises the new helpers end-to-end. That notebook doubles as living documentation and a regression canary — if it breaks on future refactors, the helper surface has drifted and needs attention.
+Each step ships with **one notebook in the matching topic folder** that exercises the new
+helpers end to end. That notebook doubles as living documentation and a regression canary.

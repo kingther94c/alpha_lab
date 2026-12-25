@@ -11,7 +11,9 @@ into `src/alpha_lab/`. Goals:
 calling notebooks to import it, add a test if it's load-bearing, delete the
 inline copy. Cross items off — don't silently drop them.
 
-> Last scan: 2026-05-23. Re-scan whenever a new strategy notebook lands.
+> Last full scan: 2026-05-23 (`10_strategy_research/`, `50_risk/`, `80_event_study/`).
+> `90_crypto_intraday/` was scanned 2026-12-25 — see "Lifted" and Bucket 1 #7–#8.
+> Re-scan whenever a new strategy notebook lands.
 
 ---
 
@@ -20,10 +22,12 @@ inline copy. Cross items off — don't silently drop them.
 | # | Pattern | Notebooks | Target module | Rationale |
 |---|---------|-----------|---------------|-----------|
 | 1 | Splice live ETF + proxy backfill into a single price column (e.g. DBMF + SG_Trend; cash-index with multi-frequency alignment) | `10_strategy_research/07_dbmf_sizing.ipynb`, `10_strategy_research/12_crypto_equity_vol_target.ipynb` | `data/loaders/` (new `splice.py`, or extend `local.py`) | Splice misalignment is a common silent-bug source — worth testing |
-| 2 | Top-N / bottom-N momentum rank → equal-weight view weights (already covered by `backtest.sector_momentum.top_bottom_view_weights`, but notebooks 01, 02, 05 reimplement minor variants) | `10_strategy_research/01_simple_cross_asset_momentum.ipynb`, `02_us_sector_etf_cross_sectional_momentum.ipynb`, `05_cross_sectional_country_etf_momentum.ipynb` | `portfolio/long_only.py` or generalize `backtest.sector_momentum.top_bottom_view_weights` | Three callers means it's time to consolidate; helper exists, port the variants |
+| 2 | Top-N / bottom-N momentum rank → equal-weight view weights (already covered by `strategies.sector_momentum.top_bottom_view_weights`, but notebooks 01, 02, 05 reimplement minor variants) | `10_strategy_research/01_simple_cross_asset_momentum.ipynb`, `02_us_sector_etf_cross_sectional_momentum.ipynb`, `05_cross_sectional_country_etf_momentum.ipynb` | `portfolio/long_only.py` or generalize `strategies.sector_momentum.top_bottom_view_weights` | Three callers means it's time to consolidate; helper exists, port the variants |
 | 3 | Stress / crisis regime masks (equity_crash, bond_shock, equity_bond_down, equity_bond_selloff) for conditional performance tables | `10_strategy_research/07_dbmf_sizing.ipynb`, `11_all_weather_risk_parity.ipynb` | `analytics/risk.py` (new `regime_masks` / `conditional_summary`) | Same boilerplate twice — agents will copy it again unless lifted |
 | 4 | Polymarket search → dedupe by id → endDate/keyword filter → `top_by_liquidity` per theme | `80_event_study/01_fed_rate_decisions.ipynb`, `80_event_study/02_iran_war.ipynb` | `data/loaders/polymarket.py` (new `filter_to_unique_events`) | Bookkeeping repeated in both event studies |
 | 5 | Annual turnover + cost-drag table (`res.turnover.resample("YE").sum()` / `res.costs.resample("YE").sum()`) | `08_crypto_trend_filter.ipynb`, `11_all_weather_risk_parity.ipynb`, `12_crypto_equity_vol_target.ipynb` | `backtest/metrics.py` (new `annual_turnover_and_costs`) | Tiny but appears 3×; cheap to lift, useful in template |
+| 7 | Walk-forward fit → standardize-on-train → predict-OOS loop (`walk_forward_predict` / `wf_predict`) | `90_crypto_intraday/30_ml.ipynb`, `40_regime_tod_pnl_ml.ipynb` | `ml/` (new `walk_forward.py`) | The core of any forecast study; ROADMAP step 3 |
+| 8 | Per-strategy weight builders + the `evaluate_strategy` cost-scenario loop | `90_crypto_intraday/11_rule_based.ipynb`, `20_p2_strategies.ipynb`, `40_regime_tod_pnl_ml.ipynb` | `backtest/costs.py` (a `run_scenarios` helper) | Same loop three times; only the weight functions differ |
 | 6 | Inverse-vol / vol-targeted sleeve allocation with leverage cap and funding cascade | `10_strategy_research/06_dbmf_diversification_overlay.ipynb`, `07_dbmf_sizing.ipynb`, `11_all_weather_risk_parity.ipynb` | `portfolio/long_only.py` (extend) or new `portfolio/sleeves.py` | Logic is non-trivial and currently inline three times |
 
 ## Bucket 2 — Worth lifting once seen again
@@ -73,6 +77,32 @@ not refactor unprompted.
    `START = "2015-01-01"` with comment "1y burn-in" but BTC-USD data starts
    in 2014. If a future researcher pushes START earlier, the burn-in
    assumption breaks without an error.
+
+---
+
+6. **`90_crypto_intraday/60_multi_strategy_book.ipynb` — stale inline copy of the P7 book.**
+   The notebook still defines the five sleeves inline at v3 (no S5 vol-target). The source
+   of truth is `strategies/crypto_book.py` (v3.1), which is what the report scripts and the
+   bot use. Rewire the notebook to call it, or mark it as the historical v3 working paper.
+7. **`strategies/congress_book.py` — cost of cash undercharged on a trading-day grid.**
+   `load_daily_cash_rate` returns a per-calendar-day rate; the congress book charges it
+   once per trading day (252/yr), so financing is ~31% light. The verdict (`reject`) does
+   not depend on it, but fix the day-count before reusing the book.
+8. **`data/align.resample_ohlcv` — coarse bars end one source bar late.** Klines are stamped
+   by open time and resampled right-closed, so the 1h bar labelled 09:00 closes at 09:01.
+   Consistent across signals and returns (no lookahead in P&L), but the bars are not the
+   exchange's native candles. All P1–P5 numbers were produced this way.
+
+---
+
+## Lifted (done)
+
+| Pattern | Was in | Now |
+|---------|--------|-----|
+| Cost of cash (`rf × gross-long`) | `crypto_book._excess`, `congress_book._excess`, notebook 60 | `backtest.vector.run_backtest(cash_rate=)` / `financing_cost` |
+| 3M T-bill daily rate + fallback table | `crypto_book.load_book_data`, `congress_book._rf_daily` | `data.loaders.fred.load_daily_cash_rate` |
+| `CostScenario` + config loop | notebooks 11, 20, 30, 40 | `backtest.costs` (notebook 01 keeps its own average-slippage variant) |
+| `resample_ohlcv` / `_agg` | notebooks 10, 11, 20, 30, 40 | `data.align.resample_ohlcv` |
 
 ---
 
