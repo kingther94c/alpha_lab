@@ -3,7 +3,12 @@ import pandas as pd
 import pytest
 
 from alpha_lab.data.holdout import PMHoldout
-from alpha_lab.ml.targets import forward_realized_variance, forward_return, forward_return_rank
+from alpha_lab.ml.targets import (
+    forward_max_drawdown,
+    forward_realized_variance,
+    forward_return,
+    forward_return_rank,
+)
 
 
 def test_forward_realized_variance_sums_the_next_h_squared_returns():
@@ -71,3 +76,25 @@ def test_forward_return_rank_is_masked_at_the_holdout():
     rank = forward_return_rank(r, horizon=3, holdout=ho)
     assert rank.loc[:"2022-12-28"].notna().all().all()
     assert rank.loc["2022-12-29":].isna().all().all()
+
+
+def test_forward_max_drawdown_is_the_worst_close_in_the_next_h_bars():
+    r = pd.Series([-0.50, -0.10, 0.05, -0.02, 0.10, 0.01, 0.02])
+    dd = forward_max_drawdown(r, horizon=3)
+    # From bar 0: closes at 0.90, 0.945, 0.9261 of today's — the 50% loss of bar 0 itself is not counted.
+    assert dd.iloc[0] == pytest.approx(-0.10)
+    # From bar 3: every later close is higher, so the "drawdown" is the smallest gain.
+    assert dd.iloc[3] == pytest.approx(0.10)
+    assert dd.iloc[-3:].isna().all()
+
+    gap = pd.Series([0.0, -0.10, np.nan, 0.05, 0.01, 0.02])
+    assert forward_max_drawdown(gap, horizon=2).isna().tolist() == [True, True, False, False, True, True]
+
+
+def test_forward_max_drawdown_is_masked_at_the_holdout():
+    idx = pd.date_range("2022-12-20", periods=20, freq="D")
+    r = pd.Series(-0.01, index=idx)
+    ho = PMHoldout(pd.Timestamp("2023-01-01", tz="UTC"), pd.Timestamp("2024-01-01", tz="UTC"))
+    dd = forward_max_drawdown(r, horizon=3, holdout=ho)
+    assert dd.loc[:"2022-12-28"].notna().all() and dd.loc["2022-12-29":].isna().all()
+    assert dd.iloc[0] == pytest.approx(0.99**3 - 1)

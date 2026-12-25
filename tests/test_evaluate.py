@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from alpha_lab.ml.evaluate import forecast_edge, forecast_skill, qlike
+from alpha_lab.ml.evaluate import brier, forecast_edge, forecast_skill, qlike
 
 
 def test_qlike_is_zero_when_right_and_harsher_on_under_forecasts():
@@ -55,3 +55,12 @@ def test_forecast_edge_measures_the_model_against_zero_and_against_the_baseline(
 
     worse = forecast_edge(base - 0.05, base)
     assert worse["edge"] == pytest.approx(-0.05) and worse["win_rate"] == 0.0
+
+
+def test_brier_of_sure_right_sure_wrong_and_the_base_rate():
+    y = pd.Series([1.0, 0.0, 1.0, np.nan])
+    assert brier(y, pd.Series([1.0, 0.0, 0.0, 0.5])).iloc[:3].tolist() == [0.0, 0.0, 1.0]
+    assert np.isnan(brier(y, pd.Series([1.0, 0.0, 0.0, 0.5])).iloc[3])       # outcome not known yet
+    rs = np.random.RandomState(0)
+    event = pd.Series((rs.rand(20_000) < 0.2).astype(float))
+    assert brier(event, 0.2).mean() == pytest.approx(0.2 * 0.8, abs=0.005)

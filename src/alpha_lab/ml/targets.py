@@ -59,3 +59,21 @@ def forward_return_rank(
     fwd = forward_return(returns, horizon, holdout=holdout)
     n = fwd.notna().sum(axis=1)
     return fwd.rank(axis=1).sub((n + 1) / 2, axis=0).div(n.where(n > 0), axis=0)
+
+
+def forward_max_drawdown(
+    returns: Frame, horizon: int, *, holdout: PMHoldout | None = None
+) -> Frame:
+    """Worst cumulative return reached within the next ``horizon`` bars, from the close of ``t``.
+
+    ``min over k = 1..horizon`` of the compounded return ``t+1 .. t+k``: about -0.05 means
+    a 5% loss from today's close was on the books at some close in the window. It can be
+    positive, when every close in the window is above today's. NaN unless the whole window
+    is present. Threshold it for a "stress ahead" label.
+    """
+    if horizon < 1:
+        raise ValueError("horizon must be >= 1")
+    complete = returns.notna().rolling(horizon, min_periods=horizon).sum().shift(-horizon) == horizon
+    wealth = (1 + returns.fillna(0)).cumprod()
+    fwd = (wealth.rolling(horizon, min_periods=horizon).min().shift(-horizon) / wealth - 1).where(complete)
+    return fwd if holdout is None else mask_forward_labels(fwd, horizon, holdout)

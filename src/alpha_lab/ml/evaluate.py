@@ -3,7 +3,7 @@
 A forecast earns a backtest only after it does. Compare the model and the baseline on
 the same out-of-sample points: per-observation losses with :func:`forecast_skill`
 (squared error against a zero / historical-mean forecast for returns, QLIKE against EWMA
-for variance), or per-date scores where higher is better with :func:`forecast_edge`
+for variance, Brier against the base rate for a probability), or per-date scores where higher is better with :func:`forecast_edge`
 (rank IC against a momentum rank).
 """
 
@@ -26,6 +26,15 @@ def qlike(realized_var: Frame, forecast_var: Frame) -> Frame:
     """
     ratio = realized_var / forecast_var
     return ratio - np.log(ratio) - 1.0
+
+
+def brier(outcome: Frame, probability: Frame) -> Frame:
+    """Brier loss of a probability forecast, per observation: ``(p - outcome)^2``.
+
+    ``outcome`` is 1 if the event happened, 0 if not, NaN if not yet known (the loss is
+    then NaN). A constant forecast of the base rate ``b`` scores ``b * (1 - b)``.
+    """
+    return (probability - outcome) ** 2
 
 
 def forecast_skill(
