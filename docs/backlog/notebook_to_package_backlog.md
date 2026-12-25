@@ -38,6 +38,7 @@ inline copy. Cross items off — don't silently drop them.
 | 9 | Block-bootstrap / Newey-West Sharpe SE (currently absent; notebooks quote raw Sharpe) | all of `10_strategy_research/` | `stats/tests.py` (new) | Lift the day the first study tries to defend a t-stat |
 | 10 | Cost sensitivity sweep (rerun at 0.5× and 2× cost) | none yet — referenced in the template | `backtest/vector.py` or new `backtest/sensitivity.py` | Will be repeated in every robustness section once template lands |
 | 11 | HAR volatility features (log mean squared return 5/22/66d, log Garman–Klass 1/5/22d) and the `LogTarget` log-fit + smearing wrapper | `60_ml/01_volatility_forecast_sizing.ipynb` | `features/` (daily vol features), `ml/` (wrapper) | One caller, and the study was parked; lift when a second forecast study needs them |
+| 12 | Ranked cross-sectional feature set (12-1 / 6-1 / 3-1 momentum, 1-month return, distance from 12-month high, 63-day vol, trailing distributions as carry) and top-N weights from a score panel (`scores.apply(momentum_weights)`) | `60_ml/02_etf_rank_forecast.ipynb` | `features/` (daily cross-sectional features); `portfolio/long_only.py` (panel form of `momentum_weights`, see #2) | One caller, study rejected; lift with the next cross-sectional study |
 
 ## Bucket 3 — Notebook-local, leave alone
 

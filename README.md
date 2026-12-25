@@ -98,7 +98,7 @@ The research pipeline is `data → features → weights → backtest → decisio
   sector and country momentum
 - `backtest/` — the vectorized engine (1-bar lag, commission, slippage, funding, cost of cash),
   cost scenarios, metrics, an optional Backtrader cross-check
-- `analytics/` — returns, IC, risk contributions, event study
+- `analytics/` — returns, IC (scalar and per date), quantile returns, risk contributions, event study
 - `stats/` — rolling OLS; bootstrap Sharpe CI, deflated Sharpe, Newey-West t-stat
 - `ml/` — the forecast layer: holdout-masked labels, walk-forward fit/predict with purging,
   skill against a naive baseline; walk-forward and purged K-fold splitters, block bootstrap

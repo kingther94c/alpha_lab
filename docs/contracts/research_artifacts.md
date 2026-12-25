@@ -163,8 +163,9 @@ is a forecast panel too, and every study has one.
   whose window reaches into the holdout is NaN.
 - **Scaling lives inside the model** (a scikit-learn `Pipeline`), so it is fitted on the
   training fold only.
-- **Judged against the baseline on the same points** with
-  `alpha_lab.ml.evaluate.forecast_skill`, before it is turned into weights.
+- **Judged against the baseline on the same points** before it is turned into weights:
+  `alpha_lab.ml.evaluate.forecast_skill` for a quantity (loss vs the baseline's), or
+  `alpha_lab.analytics.factor.ic_series` + `forecast_edge` for a ranking.
 - **Log every configuration** with `alpha_lab.utils.runlog.log_run`; the count of
   distinct configurations is the trial count behind the result.
 
@@ -309,8 +310,8 @@ parts:**
 | Return panel      | `analytics.returns.simple_returns`           | analytics, portfolio, backtest                    |
 | Forward returns   | `data.align.forward_returns`                 | `analytics.factor.ic`, IC studies                 |
 | Signal panel      | notebook + `features.transforms` + `analytics.factor` | `portfolio.*`                            |
-| Forward labels    | `ml.targets` (holdout-masked)                | `ml.walk_forward`, `ml.evaluate`                  |
-| Forecast panel    | `ml.walk_forward.walk_forward_predict`       | `ml.evaluate.forecast_skill`, `portfolio.*`       |
+| Forward labels    | `ml.targets` (holdout-masked)                | `ml.walk_forward`, `ml.evaluate`, `analytics.factor.ic_series` |
+| Forecast panel    | `ml.walk_forward.walk_forward_predict`       | `ml.evaluate.forecast_skill` / `forecast_edge`, `portfolio.*` |
 | Weight panel      | `portfolio.long_only` / `active_mv` / `vol_target` / `strategies.*` | `backtest.vector.run_backtest` |
 | Run log           | `utils.runlog.log_run`                       | `utils.runlog.read_runs` (trial count)            |
 | BacktestResult    | `backtest.vector.run_backtest`               | `backtest.metrics`, `reporting.charts`            |

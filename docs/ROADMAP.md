@@ -16,11 +16,11 @@ Guiding rules (from CLAUDE.md):
 |------|-------|-----------|
 | **Data** | yfinance, FRED (incl. the per-bar cash rate), Binance Vision klines + funding, congressional disclosures, Polymarket, local files; dated write-once snapshots of yfinance / FRED; calendars; alignment, forward returns, OHLCV resampling; PM-holdout lock with audit log | Snapshots are opt-in per call; most existing notebooks still download live |
 | **Features** | zscore / winsorize / rank, train-only `Standardizer`, a leak-safe intraday feature set (truncation-tested) | A daily / monthly feature set for ETFs and futures (trend, carry, vol, macro) |
-| **Forecasting** | Holdout-masked labels (forward return, forward realized variance), walk-forward fit/predict with purging, skill against a baseline (QLIKE, Diebold–Mariano); splitters, block bootstrap | Cross-sectional rank target; rank-IC evaluation |
+| **Forecasting** | Holdout-masked labels (forward return and its cross-sectional rank, forward realized variance), walk-forward fit/predict with purging, skill against a baseline (QLIKE, Diebold–Mariano, rank-IC edge); splitters, block bootstrap | A daily / monthly feature set in the package (both studies built theirs inline) |
 | **Portfolio** | Equal / inverse-vol / momentum / mean-variance weights, active MV, vol target, vol forecast → weights | Rank → tilt weights; risk parity |
 | **Backtest** | Vector engine: 1-bar lag, commission, per-symbol slippage, perp funding, cost of cash; cost scenarios; metrics; Backtrader cross-check; append-only run log (trial count) | — |
 | **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum | — |
-| **Analytics / stats** | Returns, scalar IC, risk contributions, CVaR, event study; rolling OLS; bootstrap Sharpe CI, deflated Sharpe, Newey-West t-stat | IC time series, quantile returns, decay; exposure; regimes |
+| **Analytics / stats** | Returns, IC (scalar and per date), quantile returns, risk contributions, CVaR, event study; rolling OLS; bootstrap Sharpe CI, deflated Sharpe, Newey-West t-stat | IC decay; exposure; regimes |
 | **Reporting** | Plotly equity / drawdown / monthly heatmap | A shared HTML report renderer (two per-study scripts exist) |
 | **Execution** | `quant_bot_manager`: Binance broker (demo / testnet / gated live), runner, SQLite store, risk kill-switch, Streamlit cockpit, CLI | — |
 
@@ -31,6 +31,8 @@ What the research so far says about where to aim (`docs/research_decisions/`):
 - The daily five-sleeve crypto book — the only thing that reached paper trading.
 - Forecasting ETF volatility with HAR instead of EWMA — a real but small gain, worth
   nothing for a monthly position size (parked).
+- Ranking 38 ETFs month by month with a fitted model — no better than 12-1 momentum,
+  which is itself unproven at that breadth (rejected).
 
 The edge available to one person is daily-to-monthly and low-turnover, on a few dozen
 liquid instruments.
@@ -94,14 +96,16 @@ yfinance notebooks still download live (backlog).
 - **Contract — forecast panel** ([contracts](contracts/research_artifacts.md#forecast-panel)):
   an out-of-sample prediction of a named target over a stated horizon, indexed by
   decision time. Only a walk-forward run may produce one.
-- `ml/targets.py` — `forward_realized_variance`, masked at the PM holdout
-  (`data.holdout.mask_forward_labels`). Forward returns were already there
-  (`data.holdout.safe_forward_returns`).
+- `ml/targets.py` — `forward_realized_variance`, `forward_return` and
+  `forward_return_rank` (the cross-sectional rank), all masked at the PM holdout
+  (`data.holdout.mask_forward_labels`).
 - `ml/walk_forward.py` — `walk_forward_predict`: fit on the past, predict the next block,
   for one series or a pooled `(time, asset)` panel. Lifted from notebooks 30 and 40, plus
   the purge they lacked.
 - `ml/evaluate.py` — `qlike`, and `forecast_skill`: loss against a baseline on the same
-  points, Diebold–Mariano t-stat, share of years won.
+  points, Diebold–Mariano t-stat, share of years won. `forecast_edge` does the same for
+  scores where higher is better (rank IC).
+- `analytics/factor.py` — `ic_series` (rank IC per date) and `quantile_returns`.
 - `portfolio.vol_target.vol_sized_weights` — volatility forecast → weights.
 - **Run log.** `utils.runlog.log_run` appends to `data/results/runs.jsonl` (config, data
   snapshot, metrics); `read_runs(study)` gives the number of distinct configurations a
@@ -109,12 +113,13 @@ yfinance notebooks still download live (backlog).
 - **Rule** (in AGENTS.md). A model reaches the backtester only after it beats its naive
   baseline out of sample, by a rule written down before the results.
 
-First study end to end: `notebooks/60_ml/01_volatility_forecast_sizing.ipynb` →
-[decision record](research_decisions/2026-12-25_volatility_forecast_sizing.md), `park`.
+Two studies run end to end on it, both under `notebooks/60_ml/`:
+`01_volatility_forecast_sizing` →
+[`park`](research_decisions/2026-12-25_volatility_forecast_sizing.md), and
+`02_etf_rank_forecast` → [`reject`](research_decisions/2026-12-25_etf_rank_forecast.md).
 
-Not built, because the first study did not need them — add with the study that does:
-a cross-sectional rank target; rank-IC series, quantile returns and decay in
-`analytics/factor.py`; rank → tilt weights.
+Not built, because no study needed them: IC decay across horizons; rank → tilt weights
+(the ranking study used the existing `portfolio.long_only.momentum_weights`).
 
 ### Studies on the forecast layer
 
@@ -124,8 +129,11 @@ In order of how predictable the target is:
    model beat EWMA on QLIKE by 19% in design and again on the 2023–2026 holdout, but the
    holdout alone was short of the pre-registered significance bar (t = 1.63) and sizing a
    monthly book by it changed nothing measurable. Crypto was not covered.
-2. **Cross-sectional ranking.** Monthly rank of a few dozen ETFs from trend, carry, vol
-   and macro features; baseline 12-1 momentum.
+2. **Cross-sectional ranking** — done 2026-12, `reject`. On 38 multi-asset ETFs neither a
+   linear model nor LightGBM nor a multi-window blend ranked next-month returns better
+   than 12-1 momentum (2011–2022); the holdout was not opened. Momentum itself is not
+   established there (IC t = 1.4). The universe behaves like about nine independent bets,
+   so a monthly ranking edge of plausible size cannot be confirmed in a decade.
 3. **Regime probability** as an on/off or de-risking switch.
 
 Single-asset direction comes last: it is the least predictable target and the one the
