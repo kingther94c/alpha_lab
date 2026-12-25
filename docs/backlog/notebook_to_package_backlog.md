@@ -12,7 +12,7 @@ calling notebooks to import it, add a test if it's load-bearing, delete the
 inline copy. Cross items off — don't silently drop them.
 
 > Last full scan: 2026-05-23 (`10_strategy_research/`, `50_risk/`, `80_event_study/`).
-> `90_crypto_intraday/` was scanned 2026-12-25 — see "Lifted" and Bucket 1 #7–#8.
+> `90_crypto_intraday/` was scanned 2026-12-25 — see "Lifted" and Bucket 1 #8.
 > Re-scan whenever a new strategy notebook lands.
 
 ---
@@ -26,7 +26,6 @@ inline copy. Cross items off — don't silently drop them.
 | 3 | Stress / crisis regime masks (equity_crash, bond_shock, equity_bond_down, equity_bond_selloff) for conditional performance tables | `10_strategy_research/07_dbmf_sizing.ipynb`, `11_all_weather_risk_parity.ipynb` | `analytics/risk.py` (new `regime_masks` / `conditional_summary`) | Same boilerplate twice — agents will copy it again unless lifted |
 | 4 | Polymarket search → dedupe by id → endDate/keyword filter → `top_by_liquidity` per theme | `80_event_study/01_fed_rate_decisions.ipynb`, `80_event_study/02_iran_war.ipynb` | `data/loaders/polymarket.py` (new `filter_to_unique_events`) | Bookkeeping repeated in both event studies |
 | 5 | Annual turnover + cost-drag table (`res.turnover.resample("YE").sum()` / `res.costs.resample("YE").sum()`) | `08_crypto_trend_filter.ipynb`, `11_all_weather_risk_parity.ipynb`, `12_crypto_equity_vol_target.ipynb` | `backtest/metrics.py` (new `annual_turnover_and_costs`) | Tiny but appears 3×; cheap to lift, useful in template |
-| 7 | Walk-forward fit → standardize-on-train → predict-OOS loop (`walk_forward_predict` / `wf_predict`) | `90_crypto_intraday/30_ml.ipynb`, `40_regime_tod_pnl_ml.ipynb` | `ml/` (new `walk_forward.py`) | The core of any forecast study; ROADMAP step 3 |
 | 8 | Per-strategy weight builders + the `evaluate_strategy` cost-scenario loop | `90_crypto_intraday/11_rule_based.ipynb`, `20_p2_strategies.ipynb`, `40_regime_tod_pnl_ml.ipynb` | `backtest/costs.py` (a `run_scenarios` helper) | Same loop three times; only the weight functions differ |
 | 6 | Inverse-vol / vol-targeted sleeve allocation with leverage cap and funding cascade | `10_strategy_research/06_dbmf_diversification_overlay.ipynb`, `07_dbmf_sizing.ipynb`, `11_all_weather_risk_parity.ipynb` | `portfolio/long_only.py` (extend) or new `portfolio/sleeves.py` | Logic is non-trivial and currently inline three times |
 
@@ -38,6 +37,7 @@ inline copy. Cross items off — don't silently drop them.
 | 8 | FOMC rate-outcome regex `_PATTERNS` + `_COLOR_MAP` for stacked-bar event vis | `80_event_study/01_fed_rate_decisions.ipynb` | `data/loaders/polymarket.py` (constants) | If geopolitical / election notebooks need the same vis, generalize |
 | 9 | Block-bootstrap / Newey-West Sharpe SE (currently absent; notebooks quote raw Sharpe) | all of `10_strategy_research/` | `stats/tests.py` (new) | Lift the day the first study tries to defend a t-stat |
 | 10 | Cost sensitivity sweep (rerun at 0.5× and 2× cost) | none yet — referenced in the template | `backtest/vector.py` or new `backtest/sensitivity.py` | Will be repeated in every robustness section once template lands |
+| 11 | HAR volatility features (log mean squared return 5/22/66d, log Garman–Klass 1/5/22d) and the `LogTarget` log-fit + smearing wrapper | `60_ml/01_volatility_forecast_sizing.ipynb` | `features/` (daily vol features), `ml/` (wrapper) | One caller, and the study was parked; lift when a second forecast study needs them |
 
 ## Bucket 3 — Notebook-local, leave alone
 
@@ -107,6 +107,7 @@ not refactor unprompted.
 | Daily series → UTC grid (`tz_localize` + `reindex` + `ffill`) | `crypto_book`, the bot's `p7_crypto_book` adapter, `fix_s5.py` | `data.align.daily_to_grid` |
 | `CostScenario` + config loop | notebooks 11, 20, 30, 40 | `backtest.costs` (notebook 01 keeps its own average-slippage variant) |
 | `resample_ohlcv` / `_agg` | notebooks 10, 11, 20, 30, 40 | `data.align.resample_ohlcv` |
+| Walk-forward fit → predict-OOS loop | notebooks 30, 40 in `90_crypto_intraday/` | `ml.walk_forward.walk_forward_predict`. Notebooks 30 and 40 keep their own loops: they have no purge, so rewiring them would change the numbers of closed studies |
 
 ---
 

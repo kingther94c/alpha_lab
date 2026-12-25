@@ -100,9 +100,10 @@ The research pipeline is `data → features → weights → backtest → decisio
   cost scenarios, metrics, an optional Backtrader cross-check
 - `analytics/` — returns, IC, risk contributions, event study
 - `stats/` — rolling OLS; bootstrap Sharpe CI, deflated Sharpe, Newey-West t-stat
-- `ml/` — walk-forward and purged K-fold splitters, block bootstrap (forecast layer: see roadmap)
+- `ml/` — the forecast layer: holdout-masked labels, walk-forward fit/predict with purging,
+  skill against a naive baseline; walk-forward and purged K-fold splitters, block bootstrap
 - `reporting/` — plotly charts
-- `utils/` — paths, config, cache, logging
+- `utils/` — paths, config, cache, logging, the append-only run log
 - `llm/` — placeholder
 
 Execution (`src/quant_bot_manager/`) imports research, never the reverse.

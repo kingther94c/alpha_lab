@@ -84,7 +84,7 @@ Folder convention so the listing stays browsable:
 20_factor_research/         (reserved) cross-sectional factor labs
 30_exposure/                (reserved) portfolio vs benchmark
 50_risk/                    vol / drawdown / stress
-60_ml/                      (reserved) ML pipelines
+60_ml/                      forecast studies (label → walk-forward → skill → weights)
 70_llm/                     (reserved) LLM extraction / summarization
 80_event_study/             event-windowed analyses
 90_crypto_intraday/         Binance BTC/ETH engagement (P0–P7) + its report scripts

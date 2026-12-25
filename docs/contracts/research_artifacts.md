@@ -138,6 +138,38 @@ its columns.
 
 ---
 
+## Forecast panel
+
+An out-of-sample prediction of a **named target** over a **stated horizon** — the step
+between features and weights, so a forecast can be judged before any portfolio is built
+on it.
+
+**Shape:** wide `DataFrame`, index = decision time `t`, columns = asset. (A single
+series, or a long `(time, asset)` Series straight out of `walk_forward_predict`, is the
+same thing unpivoted.)
+
+**Produced by:** `alpha_lab.ml.walk_forward.walk_forward_predict`, with labels from
+`alpha_lab.ml.targets`. A naive baseline (EWMA variance, trailing mean, 12-1 momentum…)
+is a forecast panel too, and every study has one.
+
+**Rules:**
+
+- **Out of sample only.** The value at `t` comes from a model fitted on data before `t`.
+  An in-sample fit is not a forecast panel.
+- **Purge the label horizon.** A label at `t` covers `t+1 … t+h`; pass `purge=h` so the
+  last `h` training rows — whose labels reach into the block being predicted — are
+  dropped.
+- **Labels are masked at the PM holdout** (`holdout=` on the target builder); a label
+  whose window reaches into the holdout is NaN.
+- **Scaling lives inside the model** (a scikit-learn `Pipeline`), so it is fitted on the
+  training fold only.
+- **Judged against the baseline on the same points** with
+  `alpha_lab.ml.evaluate.forecast_skill`, before it is turned into weights.
+- **Log every configuration** with `alpha_lab.utils.runlog.log_run`; the count of
+  distinct configurations is the trial count behind the result.
+
+---
+
 ## Weight panel
 
 The output of portfolio construction; the input to the backtest engine.
@@ -277,7 +309,10 @@ parts:**
 | Return panel      | `analytics.returns.simple_returns`           | analytics, portfolio, backtest                    |
 | Forward returns   | `data.align.forward_returns`                 | `analytics.factor.ic`, IC studies                 |
 | Signal panel      | notebook + `features.transforms` + `analytics.factor` | `portfolio.*`                            |
-| Weight panel      | `portfolio.long_only` / `active_mv` / `strategies.*` | `backtest.vector.run_backtest`            |
+| Forward labels    | `ml.targets` (holdout-masked)                | `ml.walk_forward`, `ml.evaluate`                  |
+| Forecast panel    | `ml.walk_forward.walk_forward_predict`       | `ml.evaluate.forecast_skill`, `portfolio.*`       |
+| Weight panel      | `portfolio.long_only` / `active_mv` / `vol_target` / `strategies.*` | `backtest.vector.run_backtest` |
+| Run log           | `utils.runlog.log_run`                       | `utils.runlog.read_runs` (trial count)            |
 | BacktestResult    | `backtest.vector.run_backtest`               | `backtest.metrics`, `reporting.charts`            |
 | Performance summary | `backtest.metrics.summary`                 | decision record, notebook table                   |
 | Monthly table     | `backtest.metrics.monthly_table`             | `reporting.charts.heatmap_monthly`                |

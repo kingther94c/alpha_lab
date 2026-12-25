@@ -3,7 +3,10 @@
 - ``cv.py``: leak-aware time-series splitters — ``WalkForwardSplit``, ``PurgedKFold`` —
   and ``BlockBootstrap`` for uncertainty on time-series metrics.
 
-Not built yet (see docs/ROADMAP.md, step 3): label builders, a walk-forward
-fit/predict helper, and forecast evaluation against naive baselines. The walk-forward
-loop currently lives in ``notebooks/90_crypto_intraday/30_ml.ipynb`` and ``40_*.ipynb``.
+- ``targets.py``: forward-looking labels, masked at the PM holdout.
+- ``walk_forward.py``: ``walk_forward_predict`` — fit on the past, predict the next block,
+  purging the label horizon. Its output is a forecast panel (docs/contracts).
+- ``evaluate.py``: ``qlike`` and ``forecast_skill`` — loss against a naive baseline.
+
+Worked example: ``notebooks/60_ml/01_volatility_forecast_sizing.ipynb``.
 """

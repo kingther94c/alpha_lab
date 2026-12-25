@@ -16,9 +16,9 @@ Guiding rules (from CLAUDE.md):
 |------|-------|-----------|
 | **Data** | yfinance, FRED (incl. the per-bar cash rate), Binance Vision klines + funding, congressional disclosures, Polymarket, local files; dated write-once snapshots of yfinance / FRED; calendars; alignment, forward returns, OHLCV resampling; PM-holdout lock with audit log | Snapshots are opt-in per call; most existing notebooks still download live |
 | **Features** | zscore / winsorize / rank, train-only `Standardizer`, a leak-safe intraday feature set (truncation-tested) | A daily / monthly feature set for ETFs and futures (trend, carry, vol, macro) |
-| **Forecasting** | Splitters (walk-forward, purged K-fold), block bootstrap | Labels, walk-forward fit/predict, evaluation against baselines. The loop lives in notebooks 30 and 40 |
-| **Portfolio** | Equal / inverse-vol / momentum / mean-variance weights, active MV, vol target | Forecast → weights; risk parity |
-| **Backtest** | Vector engine: 1-bar lag, commission, per-symbol slippage, perp funding, cost of cash; cost scenarios; metrics; Backtrader cross-check | A record of runs (how many configurations were tried) |
+| **Forecasting** | Holdout-masked labels (forward return, forward realized variance), walk-forward fit/predict with purging, skill against a baseline (QLIKE, Diebold–Mariano); splitters, block bootstrap | Cross-sectional rank target; rank-IC evaluation |
+| **Portfolio** | Equal / inverse-vol / momentum / mean-variance weights, active MV, vol target, vol forecast → weights | Rank → tilt weights; risk parity |
+| **Backtest** | Vector engine: 1-bar lag, commission, per-symbol slippage, perp funding, cost of cash; cost scenarios; metrics; Backtrader cross-check; append-only run log (trial count) | — |
 | **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum | — |
 | **Analytics / stats** | Returns, scalar IC, risk contributions, CVaR, event study; rolling OLS; bootstrap Sharpe CI, deflated Sharpe, Newey-West t-stat | IC time series, quantile returns, decay; exposure; regimes |
 | **Reporting** | Plotly equity / drawdown / monthly heatmap | A shared HTML report renderer (two per-study scripts exist) |
@@ -29,6 +29,8 @@ What the research so far says about where to aim (`docs/research_decisions/`):
 - Intraday (5m / 1h) technical and ML signals on BTC/ETH — killed by costs.
 - Congressional flow expressed through sector ETFs — no edge.
 - The daily five-sleeve crypto book — the only thing that reached paper trading.
+- Forecasting ETF volatility with HAR instead of EWMA — a real but small gain, worth
+  nothing for a monthly position size (parked).
 
 The edge available to one person is daily-to-monthly and low-turnover, on a few dozen
 liquid instruments.
@@ -87,36 +89,41 @@ executed twice from one snapshot with the network cut the second time.
 Still open: only that one notebook and the study template pass `snapshot=`; the other
 yfinance notebooks still download live (backlog).
 
-### Step 3 — forecast layer
+### Step 3 — forecast layer ✅ 2026-12
 
-- **Contract — forecast panel.** Wide frame, index = decision time, columns = asset,
-  value = an out-of-sample prediction of a named target over a stated horizon. Only a
-  walk-forward run may produce one.
-- `ml/targets.py` — forward return, forward realized vol, cross-sectional rank of forward
-  return; holdout-masked (wraps `data.align.forward_returns` and
-  `data.holdout.safe_forward_returns`).
-- `ml/walk_forward.py` — the fit → standardize-on-train → predict-OOS loop, lifted from
-  notebooks 30 and 40.
-- `ml/evaluate.py` — skill against a naive baseline (OOS R² vs zero / historical mean,
-  QLIKE vs EWMA for volatility, rank IC by fold) and stability across folds.
-- `analytics/factor.py` — IC time series, quantile returns, decay.
-- `portfolio/` — forecast → weights (rank → tilt; vol forecast → sizing scalar).
-- **Run log.** Append-only `data/results/runs.jsonl` (config, data snapshot, metrics), the
-  same pattern as the PM-holdout audit log, so the deflated Sharpe gets an honest trial
-  count instead of one counted by hand.
-- **Rule.** A model reaches the backtester only after it beats its naive baseline out of
-  sample — the P3 rule, made general.
+- **Contract — forecast panel** ([contracts](contracts/research_artifacts.md#forecast-panel)):
+  an out-of-sample prediction of a named target over a stated horizon, indexed by
+  decision time. Only a walk-forward run may produce one.
+- `ml/targets.py` — `forward_realized_variance`, masked at the PM holdout
+  (`data.holdout.mask_forward_labels`). Forward returns were already there
+  (`data.holdout.safe_forward_returns`).
+- `ml/walk_forward.py` — `walk_forward_predict`: fit on the past, predict the next block,
+  for one series or a pooled `(time, asset)` panel. Lifted from notebooks 30 and 40, plus
+  the purge they lacked.
+- `ml/evaluate.py` — `qlike`, and `forecast_skill`: loss against a baseline on the same
+  points, Diebold–Mariano t-stat, share of years won.
+- `portfolio.vol_target.vol_sized_weights` — volatility forecast → weights.
+- **Run log.** `utils.runlog.log_run` appends to `data/results/runs.jsonl` (config, data
+  snapshot, metrics); `read_runs(study)` gives the number of distinct configurations a
+  study evaluated — the trial count for a deflated Sharpe.
+- **Rule** (in AGENTS.md). A model reaches the backtester only after it beats its naive
+  baseline out of sample, by a rule written down before the results.
 
-Exit: one notebook under `notebooks/60_ml/` takes a target end to end and closes with a
-decision record.
+First study end to end: `notebooks/60_ml/01_volatility_forecast_sizing.ipynb` →
+[decision record](research_decisions/2026-12-25_volatility_forecast_sizing.md), `park`.
 
-### First studies on the forecast layer (proposed, not decided)
+Not built, because the first study did not need them — add with the study that does:
+a cross-sectional rank target; rank-IC series, quantile returns and decay in
+`analytics/factor.py`; rank → tilt weights.
+
+### Studies on the forecast layer
 
 In order of how predictable the target is:
 
-1. **Volatility → position sizing.** Forecast next-period realized vol for the ETF and
-   crypto universes; baseline EWMA. Judged by QLIKE and by whether a vol-targeted book's
-   Sharpe / drawdown improves. Directly reusable by the P7 book's S5 and risk-budget sizing.
+1. **Volatility → position sizing** — done 2026-12, `park`. On 12 ETFs a per-asset HAR
+   model beat EWMA on QLIKE by 19% in design and again on the 2023–2026 holdout, but the
+   holdout alone was short of the pre-registered significance bar (t = 1.63) and sizing a
+   monthly book by it changed nothing measurable. Crypto was not covered.
 2. **Cross-sectional ranking.** Monthly rank of a few dozen ETFs from trend, carry, vol
    and macro features; baseline 12-1 momentum.
 3. **Regime probability** as an on/off or de-risking switch.
