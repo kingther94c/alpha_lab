@@ -28,7 +28,6 @@ class BinanceBroker(Broker):
         self.mode = mode
         self.spot = None
         self.fut = None
-        self.have_spot = self.have_fut = False
 
     # -- connection ---------------------------------------------------------
     def connect(self) -> None:
@@ -47,22 +46,17 @@ class BinanceBroker(Broker):
             pfx = "BINANCE_" + ("" if live else "TESTNET_")
             sk, ss = os.environ.get(pfx + "SPOT_KEY"), os.environ.get(pfx + "SPOT_SECRET")
             fk, fs = os.environ.get(pfx + "FUT_KEY"), os.environ.get(pfx + "FUT_SECRET")
-            if not (sk or fk):
-                raise RuntimeError(f"no keys in .env ({pfx}SPOT_* / {pfx}FUT_*)")
-            self.spot = ccxt.binance({"apiKey": sk, "secret": ss, "enableRateLimit": True}) if (sk and ss) else None
-            self.fut = ccxt.binanceusdm({"apiKey": fk, "secret": fs, "enableRateLimit": True}) if (fk and fs) else None
+            if not (sk and ss and fk and fs):   # one venue alone would trade half of a spot/perp hedge
+                raise RuntimeError(f"need both venues' keys in .env ({pfx}SPOT_KEY/SECRET and {pfx}FUT_KEY/SECRET)")
+            self.spot = ccxt.binance({"apiKey": sk, "secret": ss, "enableRateLimit": True})
+            self.fut = ccxt.binanceusdm({"apiKey": fk, "secret": fs, "enableRateLimit": True})
             if not live:  # ccxt deprecated binanceusdm sandbox; point its URLs at the futures testnet.
-                if self.spot:
-                    self.spot.set_sandbox_mode(True)
-                if self.fut:
-                    for kk, uu in list(self.fut.urls["api"].items()):
-                        if isinstance(uu, str) and "fapi.binance.com" in uu:
-                            self.fut.urls["api"][kk] = uu.replace("fapi.binance.com", "testnet.binancefuture.com")
-        self.have_spot, self.have_fut = self.spot is not None, self.fut is not None
-        if self.fut:
-            self.fut.load_markets()
-        if self.spot:
-            self.spot.load_markets()
+                self.spot.set_sandbox_mode(True)
+                for kk, uu in list(self.fut.urls["api"].items()):
+                    if isinstance(uu, str) and "fapi.binance.com" in uu:
+                        self.fut.urls["api"][kk] = uu.replace("fapi.binance.com", "testnet.binancefuture.com")
+        self.fut.load_markets()
+        self.spot.load_markets()
 
     # -- pricing / planning -------------------------------------------------
     def public_prices(self, legs: list[str]) -> dict[str, float]:
@@ -81,49 +75,83 @@ class BinanceBroker(Broker):
     def build_plan(self, targets: pd.Series, capital: float, prices: dict[str, float]) -> pd.DataFrame:
         rows = []
         for leg, w in targets.items():
-            if abs(w) < EPS or leg not in prices or not prices[leg]:
-                continue
+            if not prices.get(leg):               # dropping the leg would leave its old position in place
+                raise ValueError(f"no price for {leg}")
+            if pd.isna(w):
+                raise ValueError(f"no target weight for {leg}")
+            w = 0.0 if abs(w) < EPS else float(w)
             notional = w * capital
             rows.append({"leg": leg, "venue": "spot" if leg.endswith(".s") else "perp",
                          "symbol": SPOT_SYM.get(leg) or PERP_SYM.get(leg), "weight": w,
-                         "side": "BUY" if w > 0 else "SELL", "price": prices[leg],
+                         "side": "BUY" if w > 0 else "SELL" if w < 0 else "FLAT", "price": prices[leg],
                          "notional_usdt": notional, "qty": notional / prices[leg]})
         return pd.DataFrame(rows)
 
     # -- execution ----------------------------------------------------------
-    MIN_NOTIONAL = 20.0   # Binance USD-M minimum order notional (USDT); also a sane dust floor for spot
+    DUST = 20.0           # USDT; a smaller difference from target is left alone
+    MAX_LOT_ERROR = 0.10  # x capital, all legs together: further from target than this, lot sizes make the plan
+                          # untradable. Not tighter: a refused plan leaves yesterday's positions in place.
 
-    def rebalance_to_target(self, plan: pd.DataFrame, *, from_flat: bool = False) -> list[tuple]:
+    def _min_notional(self, ex, symbol: str) -> float:
+        """Smallest order worth sending: the venue's own minimum, or the dust floor if that is higher."""
+        venue_min = ((ex.market(symbol).get("limits") or {}).get("cost") or {}).get("min")
+        return max(self.DUST, float(venue_min or 0.0))
+
+    def untradable(self, plan: pd.DataFrame, capital: float) -> list[str]:
+        out, error = [], 0.0
+        for _, r in plan.iterrows():
+            ex = self.fut if r.venue == "perp" else self.spot
+            reachable = self._round_to_lot(ex, r.symbol, abs(r.qty)) if r.qty else 0.0
+            if reachable * r.price < self._min_notional(ex, r.symbol):
+                reachable = 0.0
+            short = (abs(r.qty) - reachable) * r.price
+            error += short
+            if short > 0.01 * capital:
+                out.append(f"{r.leg} wants {abs(r.notional_usdt):,.0f} USDT, can hold {reachable * r.price:,.0f}")
+        return out if error > self.MAX_LOT_ERROR * capital else []
+
+    def rebalance_to_target(self, plan: pd.DataFrame, *, from_flat: bool = False) -> tuple[list[tuple], list[tuple]]:
         placed: list[tuple] = []
+        failed: list[tuple] = []
         if plan.empty:
-            return placed
+            return placed, failed
 
-        def _order(ex, venue, sym, delta, price):
-            if abs(delta * price) < self.MIN_NOTIONAL:   # below exchange min / dust -> skip
-                return
-            amt = float(ex.amount_to_precision(sym, abs(delta)))
-            if amt <= 0:
-                return
+        # Read both accounts before the first order, so a failed read can't leave half a rebalance behind.
+        cur = {} if from_flat else {
+            p["symbol"]: float(p.get("contracts") or 0) * (1 if p.get("side") == "long" else -1)
+            for p in self.fut.fetch_positions()}
+        bal = {} if from_flat else self.spot.fetch_balance()
+
+        for _, r in plan.iterrows():
+            if r.venue == "perp":
+                ex, have = self.fut, cur.get(r.symbol, 0.0)
+            else:
+                ex, have = self.spot, float((bal.get(r.symbol.split("/")[0]) or {}).get("free", 0) or 0)
+            delta = r.qty - have
+            # A perp order that only shrinks the position is sent reduce-only: it can't overshoot into the
+            # other side, and Binance waives the minimum notional for it, so a small rest can be closed.
+            shrinks = r.venue == "perp" and have * delta < 0 and abs(delta) <= abs(have)
+            floor = 0.0 if shrinks and r.qty == 0 else self.DUST if shrinks else self._min_notional(ex, r.symbol)
             side = "buy" if delta > 0 else "sell"
-            try:                                          # one bad leg must not abort the rebalance
-                ex.create_order(sym, "market", side, amt)
-                placed.append((venue, side, sym, amt))
+            try:                                              # one bad leg must not abort the rebalance
+                amt = self._round_to_lot(ex, r.symbol, abs(delta))
+                if amt <= 0 or amt * r.price < floor:         # as close to target as an order can get
+                    continue
+                ex.create_order(r.symbol, "market", side, amt, None, {"reduceOnly": True} if shrinks else {})
+                placed.append((r.venue, side, r.symbol, amt))
             except Exception as e:   # noqa: BLE001
-                print(f"  [warn] {venue} {side} {sym} {amt} failed: {type(e).__name__}: {str(e)[:90]}")
+                reason = f"{type(e).__name__}: {str(e)[:90]}"
+                failed.append((r.venue, side, r.symbol, reason))
+                print(f"  [warn] {r.venue} {side} {r.symbol} {abs(delta):.6g} failed: {reason}")
+        return placed, failed
 
-        if self.fut is not None:
-            cur = {} if from_flat else {
-                p["symbol"]: float(p.get("contracts") or 0) * (1 if p.get("side") == "long" else -1)
-                for p in self.fut.fetch_positions()}
-            for _, r in plan[plan.venue == "perp"].iterrows():
-                _order(self.fut, "perp", r.symbol, r.qty - cur.get(r.symbol, 0.0), r.price)
-        if self.spot is not None:
-            bal = {} if from_flat else self.spot.fetch_balance()
-            for _, r in plan[plan.venue == "spot"].iterrows():
-                base = r.symbol.split("/")[0]
-                have = 0.0 if from_flat else float(bal.get(base, {}).get("free", 0) or 0)
-                _order(self.spot, "spot", r.symbol, r.qty - have, r.price)
-        return placed
+    @staticmethod
+    def _round_to_lot(ex, symbol: str, amount: float) -> float:
+        """``amount`` truncated to the venue's lot size; 0.0 if it is less than one lot (ccxt raises)."""
+        try:
+            return float(ex.amount_to_precision(symbol, amount))
+        except ccxt.InvalidOrder:
+            return 0.0
 
     # -- monitoring ---------------------------------------------------------
     def mark_to_market(self) -> tuple[float, float, float]:

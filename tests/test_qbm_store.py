@@ -67,7 +67,9 @@ def test_rebalance_lock_is_single_flight(tmp_path):
     assert s.try_claim_rebalance_lock("pid1", "2026-06-14T00:00:00") is True    # acquired
     s2 = Store("t", path=tmp_path / "lock.db")                                  # another "process", same db
     assert s2.try_claim_rebalance_lock("pid2", "2026-06-14T00:00:01") is False  # fresh holder -> refused
-    s.release_rebalance_lock()
+    s2.release_rebalance_lock("pid2")                                           # not the holder -> no effect
+    assert s2.try_claim_rebalance_lock("pid2", "2026-06-14T00:00:01") is False
+    s.release_rebalance_lock("pid1")
     assert s2.try_claim_rebalance_lock("pid2", "2026-06-14T00:00:02") is True    # released -> acquirable
 
 

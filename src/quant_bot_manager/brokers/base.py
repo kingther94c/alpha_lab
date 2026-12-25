@@ -13,6 +13,7 @@ import pandas as pd
 
 class Broker(ABC):
     name: str
+    mode: str = "demo"      # demo | testnet | live — the environment this broker trades in
 
     @abstractmethod
     def connect(self) -> None:
@@ -24,11 +25,28 @@ class Broker(ABC):
 
     @abstractmethod
     def build_plan(self, targets: pd.Series, capital: float, prices: dict[str, float]) -> pd.DataFrame:
-        """Translate target weights -> an order plan (columns: leg, venue, symbol, side, price, notional_usdt, qty)."""
+        """Translate target weights -> a plan (columns: leg, venue, symbol, side, price, notional_usdt, qty).
+
+        One row per leg in ``targets``, *including* zero-weight legs (``qty`` 0): the plan states the
+        position to hold, so a leg whose target went to zero must be in it to be closed. Raises if a
+        leg has no price.
+        """
+
+    def untradable(self, plan: pd.DataFrame, capital: float) -> list[str]:
+        """Legs whose lot size or order minimum keeps them materially off target at this capital.
+
+        The runner refuses such a plan before the first order: trading the other legs would leave
+        half a hedge. Default: every size is tradable.
+        """
+        return []
 
     @abstractmethod
-    def rebalance_to_target(self, plan: pd.DataFrame, *, from_flat: bool = False) -> list[tuple]:
-        """Market-order current positions toward the plan. Returns (venue, side, symbol, amount) submitted."""
+    def rebalance_to_target(self, plan: pd.DataFrame, *, from_flat: bool = False) -> tuple[list[tuple], list[tuple]]:
+        """Market-order current positions toward the plan.
+
+        Returns ``(placed, failed)``: placed orders as (venue, side, symbol, amount), and orders the
+        venue refused as (venue, side, symbol, reason). A leg already at target is in neither.
+        """
 
     @abstractmethod
     def mark_to_market(self) -> tuple[float, float, float]:

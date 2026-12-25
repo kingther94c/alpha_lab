@@ -20,6 +20,23 @@ from alpha_lab.strategies import crypto_book as cb
 PERP_CCXT = {"BTC.p": "BTC/USDT:USDT", "ETH.p": "ETH/USDT:USDT",
              "SOL.p": "SOL/USDT:USDT", "BNB.p": "BNB/USDT:USDT"}
 SPOT_CCXT = {"BTC.s": "BTC/USDT", "ETH.s": "ETH/USDT"}
+# How far each input may lag the last closed crypto day. Inputs are forward-filled onto the grid, so
+# without this check an outage would look like a flat market (or, for HYG, like a risk-off signal).
+MAX_LAG_DAYS = {"close": 0, "funding": 1, "HYG": 5}      # HYG: a long weekend
+MIN_HISTORY_DAYS = 60    # the longest window is 50 days; a shorter history reads as "below the average"
+
+
+def _require_usable(name: str, x: pd.Series, yesterday: pd.Timestamp, max_lag: int) -> None:
+    """Raise if an input is missing, ends more than ``max_lag`` days before ``yesterday``, or is too short."""
+    x = x.dropna()
+    if x.empty:
+        raise RuntimeError(f"feed: no {name} data")
+    first, last = (t.tz_localize("UTC") if t.tzinfo is None else t for t in (x.index.min(), x.index.max()))
+    lag = (yesterday - last.normalize()).days
+    if lag > max_lag:
+        raise RuntimeError(f"feed: {name} is {lag} days behind (last {last.date()}, need {yesterday.date()})")
+    if (yesterday - first).days < MIN_HISTORY_DAYS:
+        raise RuntimeError(f"feed: {name} starts {first.date()}, less than {MIN_HISTORY_DAYS} days of history")
 
 
 def build_live_bookdata(lookback_days: int = 420) -> cb.BookData:
@@ -34,8 +51,12 @@ def build_live_bookdata(lookback_days: int = 420) -> cb.BookData:
     perp_close = pd.DataFrame({leg: closes(fut_ex, s) for leg, s in PERP_CCXT.items()})
     spot_close = pd.DataFrame({leg: closes(spot_ex, s) for leg, s in SPOT_CCXT.items()})
     grid = perp_close.index.union(spot_close.index)
-    today = dt.datetime.now(dt.UTC).date().isoformat()
-    grid = grid[grid < pd.Timestamp(today, tz="UTC")]            # drop today's forming bar -> leak-safe
+    today = pd.Timestamp(dt.datetime.now(dt.UTC).date(), tz="UTC")
+    yesterday = today - pd.Timedelta(days=1)
+    grid = grid[grid < today]                                    # drop today's forming bar -> leak-safe
+    for panel in (spot_close, perp_close):
+        for leg in panel:
+            _require_usable(f"{leg} close", panel[leg].reindex(grid), yesterday, MAX_LAG_DAYS["close"])
     perp_close, spot_close = perp_close.reindex(grid).ffill(), spot_close.reindex(grid).ffill()
     prices = pd.concat([spot_close, perp_close], axis=1)
 
@@ -44,9 +65,13 @@ def build_live_bookdata(lookback_days: int = 420) -> cb.BookData:
         return pd.Series({pd.Timestamp(r["timestamp"], unit="ms", tz="UTC"): float(r["fundingRate"]) for r in d})
 
     funding = pd.DataFrame({leg: funding_hist(s) for leg, s in PERP_CCXT.items()}).sort_index()
+    for leg in funding:
+        _require_usable(f"{leg} funding", funding[leg], yesterday, MAX_LAG_DAYS["funding"])
     df_fund = cb._daily_funding(funding, grid)
 
-    hyg = daily_to_grid(load_prices("HYG", str(grid.min().date()), None)["HYG"], grid)
+    hyg_px = load_prices("HYG", str(grid.min().date()), None)["HYG"]
+    _require_usable("HYG", hyg_px, yesterday, MAX_LAG_DAYS["HYG"])
+    hyg = daily_to_grid(hyg_px, grid)
 
     naive = grid.tz_localize(None).normalize()
     rf_daily = pd.Series([TBILL_FALLBACK.get(d.year, TBILL_FALLBACK_DEFAULT) / 365 for d in naive],

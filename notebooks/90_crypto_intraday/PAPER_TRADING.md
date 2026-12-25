@@ -76,8 +76,10 @@ On the released 2026 holdout the book was **defensive but negative** (equal-capi
 a third of the drawdown). S5 macro misfired; carry compressed. Validate on demo first; S5 is the fix candidate.
 
 ## Going LIVE (real money — hard-gated)
-Add `BINANCE_FUT_KEY/SECRET` (+ spot) from binance.com, set `CONFIRM_LIVE=YES`, then:
+Add `BINANCE_SPOT_KEY/SECRET` and `BINANCE_FUT_KEY/SECRET` (both) from binance.com, set `CONFIRM_LIVE=YES`,
+move the demo state `data/results/bots/<bot>/` aside (a HALT or tuned limit in it does not carry over), then:
 ```bash
 python -m quant_bot_manager.cli rebalance --mode live --i-understand-live --capital <small> --max-gross 1
 ```
-The CLI **and** the broker refuse live unless `--i-understand-live` + `CONFIRM_LIVE=YES` are both present.
+The CLI refuses live unless `--i-understand-live` + `CONFIRM_LIVE=YES` are both present; the broker checks
+`CONFIRM_LIVE` again. See `docs/research_to_execution.md` §6.

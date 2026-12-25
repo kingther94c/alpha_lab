@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import subprocess
 
+import pytest
+
 from quant_bot_manager.core import config, state
+from quant_bot_manager.core.store import Store
 
 
 def _patch_paths(monkeypatch, tmp_path):
@@ -24,7 +27,7 @@ def test_start_bot_logs_to_run_log_not_devnull(tmp_path, monkeypatch):
 
     def fake_popen(cmd, **kwargs):
         captured["cmd"], captured["kwargs"] = cmd, kwargs
-        return type("_P", (), {"pid": 4242})()      # start_bot ignores the return value
+        return type("_P", (), {"pid": 4242})()
 
     monkeypatch.setattr(state.subprocess, "Popen", fake_popen)
     msg = state.start_bot(
@@ -52,3 +55,39 @@ def test_start_bot_refuses_when_already_running(tmp_path, monkeypatch):
                            "max_gross": 2.0, "interval_min": 15.0}, "t_dup")
     assert "already running" in msg
     assert spawned["popen"] is False
+
+
+CFG = {"capital": 10000.0, "method": "equal_capital", "max_gross": 2.0, "interval_min": 15.0}
+
+
+def test_start_claims_the_bot_and_stop_releases_it(tmp_path, monkeypatch):
+    """Two quick Starts spawn one process, Stop knows its pid, and a Start right after Stop works."""
+    _patch_paths(monkeypatch, tmp_path)
+    spawned, killed = [], []
+    monkeypatch.setattr(state.subprocess, "Popen",
+                        lambda cmd, **k: spawned.append(cmd) or type("_P", (), {"pid": 4242})())
+    monkeypatch.setattr(state.subprocess, "run", lambda cmd, **k: killed.append(int(cmd[2])))     # Windows path
+    monkeypatch.setattr(state.os, "kill", lambda pid, sig: killed.append(pid))
+    assert state.start_bot(CFG, "t_claim") == "start requested"
+    assert "already running" in state.start_bot(CFG, "t_claim") and len(spawned) == 1
+    assert "stopped" in state.stop_bot("t_claim") and killed == [4242]
+    assert not state.is_running("t_claim")
+    assert state.start_bot(CFG, "t_claim") == "start requested" and len(spawned) == 2
+
+
+def test_stop_leaves_a_pid_without_recent_heartbeat_alone(tmp_path, monkeypatch):
+    _patch_paths(monkeypatch, tmp_path)
+    monkeypatch.setattr(state.os, "kill", lambda *a: (_ for _ in ()).throw(AssertionError("killed a stranger")))
+    state.Store("t_old").write_status({"pid": 1, "last_heartbeat": "2020-01-01T00:00:00+00:00"})
+    assert "no recent heartbeat" in state.stop_bot("t_old")
+
+
+def test_start_never_touches_a_live_bots_state(tmp_path, monkeypatch):
+    _patch_paths(monkeypatch, tmp_path)
+    monkeypatch.setattr(state.subprocess, "Popen", lambda *a, **k: pytest.fail("must not spawn"))
+    s = Store("t_live")
+    s.claim_mode("live")
+    s.append_equity("2026-01-01T00:00:00+00:00", 500.0, 0.0, 0.0)
+    s.write_config({"paused": True})
+    assert "live" in state.start_bot(CFG, "t_live")
+    assert s.read_config()["paused"] is True and s.read_status() == {}

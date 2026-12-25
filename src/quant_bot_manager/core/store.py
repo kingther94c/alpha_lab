@@ -139,8 +139,9 @@ class Store:
         self.set_kv("faucet_offset", float(value))
 
     def all_strategy_equity(self) -> list[float]:
-        """De-fauceted equity path = raw total - faucet offset. The drawdown kill-switch reads THIS so a
-        demo faucet top-up can't inflate the denominator and hide a real strategy drawdown."""
+        """De-fauceted equity path = raw total - faucet offset. The drawdown kill-switch reads THIS so the
+        faucet cash present at the first mark can't inflate the denominator and hide a real drawdown.
+        The offset is set once: cash added or withdrawn LATER counts as strategy PnL."""
         off = self.get_faucet_offset() or 0.0
         return [t - off for t in self.all_equity_totals()]
 
@@ -166,9 +167,31 @@ class Store:
         finally:
             c.close()
 
-    def release_rebalance_lock(self) -> None:
+    def release_rebalance_lock(self, owner: str) -> None:
+        """Release the lock if ``owner`` still holds it (a stolen lock belongs to the thief)."""
         with self._cx() as c:
-            c.execute("DELETE FROM kv WHERE key=?", (_LOCK_KEY,))
+            c.execute("DELETE FROM kv WHERE key=? AND json_extract(value, '$.owner')=?", (_LOCK_KEY, owner))
+
+    # -- environment -------------------------------------------------------
+    def owner_mode(self) -> str | None:
+        """The environment whose history this store holds; None while it holds none."""
+        if self.all_equity_totals() or self.get_last_rebal_date() is not None:
+            return self.get_kv("mode") or "demo"
+        return None
+
+    def claim_mode(self, mode: str) -> None:
+        """Tie this store to one environment (demo / testnet / live); raise if it belongs to another.
+
+        Equity history, faucet offset, drawdown latch and the daily ledger describe one account. Reusing
+        a demo store live would hide real losses behind the demo's faucet offset. History written before
+        stores were stamped counts as demo.
+        """
+        owner = self.owner_mode()
+        if owner is None:
+            self.set_kv("mode", mode)
+        elif owner != mode:
+            raise RuntimeError(f"state of bot {self.bot!r} belongs to {owner!r}, not {mode!r}: "
+                               f"move {self.path.parent} aside to start a {mode} history")
 
     # -- rebalances --------------------------------------------------------
     def append_rebalance(self, ts: str, signal_asof: str, gross: float, status: str,

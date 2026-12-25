@@ -32,8 +32,8 @@ dependencies = [
 [project.optional-dependencies]
 # The execution leg (src/quant_bot_manager): exchange access + the Streamlit cockpit.
 execution = [
-  "ccxt>=4.0",
-  "streamlit>=1.30",
+  "ccxt>=4.5.99",        # enableDemoTrading
+  "streamlit>=1.69",     # width= on buttons and tables
 ]
 # Gradient-boosted models used by the ML notebooks.
 ml = [
@@ -70,6 +70,10 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Notebooks and their companion scripts: compact one-liners, imports next to their use.
+"notebooks/**" = ["E402", "E701", "E702"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

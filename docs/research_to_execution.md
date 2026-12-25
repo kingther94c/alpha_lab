@@ -150,10 +150,16 @@ The UI never imports trading code — it reads the bot's SQLite store and drives
 ### 4d. Risk & kill-switch (every cycle)
 | control | effect |
 |---|---|
-| `max_gross` | a rebalance whose gross exposure exceeds the cap is **skipped** |
-| `max_drawdown_pct` | equity falls this far below peak → **auto-halt latches** (must be cleared manually) |
+| `max_gross` | a rebalance whose gross exposure exceeds the cap is **skipped** (and alerted) |
+| `max_drawdown_pct` | equity ever fell this far below a peak → **auto-halt latches**; to resume, raise the limit *and* clear it |
 | `halt` | hard manual kill-switch — stops new orders, keeps marking |
 | `paused` | soft pause — keeps marking, places no orders |
+
+A rebalance covers every leg of the strategy, so a target of zero closes the position. Its status says what
+happened: `ok` / `NOOP` (at target — done for the day), `PARTIAL` / `FAILED` (the venue refused orders),
+`STALE` / `SKIPPED` / `BLOCKED` (not attempted), `ERROR` (feed or exchange down). Everything but the first two
+retries next cycle; after a `PARTIAL`, only the refused legs. A feed input that is missing, too old or too
+short (closes, funding, HYG) raises instead of being carried forward.
 
 ### 4e. State & monitoring
 All runtime state is one SQLite DB per bot: `data/results/bots/<bot>/bot.db` (equity, rebalances,
@@ -194,12 +200,23 @@ a bot's `broker:` at it.
 
 Live is intentionally **not** wired into the UI and is **never** started autonomously. To go live, at the shell:
 ```bash
-# 1) add live keys to .env:  BINANCE_FUT_KEY/SECRET (+ spot)   2) export CONFIRM_LIVE=YES
-python -m quant_bot_manager.cli run --mode live --i-understand-live --max-gross 1 --capital <small>
+# 1) add live keys to .env:  BINANCE_SPOT_KEY/SECRET and BINANCE_FUT_KEY/SECRET (both are required)
+# 2) export CONFIRM_LIVE=YES
+# 3) move the demo state aside:  data/results/bots/<bot>/  ->  <bot>.demo/
+#    A HALT, a latched auto-halt and limits tuned in the cockpit stay behind with it: check the YAML first.
+python -m quant_bot_manager.cli run --mode live --i-understand-live --max-gross 1 --max-drawdown 0.1 --capital <amount>
 ```
-Both the CLI **and** the broker refuse live unless `--i-understand-live` **and** `CONFIRM_LIVE=YES` are
-present. Validate on demo first; size small; the P7 2026 OOS was negative (it defends, it doesn't profit
-in a crypto bear).
+The first line it prints shows the limits in force. The CLI refuses live unless `--i-understand-live`
+**and** `CONFIRM_LIVE=YES` are present; the broker checks `CONFIRM_LIVE=YES` again on its own. Live, the
+capital, gross cap and drawdown limit given at the shell (or in the YAML) are **ceilings**: the cockpit's
+stored config can tighten them, pause or halt, never loosen them. To resume after a live auto-halt: raise
+the limit in the YAML / flag **and** in the cockpit, restart, then clear the latch. Capital has a floor: if
+lot sizes and order minimums would leave the legs more than 10% of capital off target in total, the
+rebalance is `SKIPPED` before any order rather than left half-hedged. For P7 use at least 5,000 USDT. A
+bot's state belongs to one environment — demo history is refused in live mode, because its faucet offset
+would hide real losses. Use a dedicated (sub-)account: the bot treats all BTC / ETH in the spot account as
+its own. Validate on demo first; size small; the P7 2026 OOS was negative (it defends, it doesn't profit in
+a crypto bear).
 
 ---
 
@@ -207,7 +224,7 @@ in a crypto bear).
 
 - [ ] Bot **running**? (UI badge 🟢, heartbeat recent) — else Start.
 - [ ] **Equity / drawdown** sane? Kill-switch not latched?
-- [ ] **Last rebalance** happened today (UTC) with `status ok`?
+- [ ] **Last rebalance** happened today (UTC) with status `ok` or `NOOP`?
 - [ ] Positions match intent (perp legs + spot)?
 - [ ] Re-tune via the Control tab if needed (applies next cycle).
 
@@ -217,7 +234,7 @@ in a crypto bear).
 
 | Thing | Path |
 |---|---|
-| Research strategies (source of truth) | `src/alpha_lab/backtest/` |
+| Research strategies (source of truth) | `src/alpha_lab/strategies/` |
 | Backtest engine | `alpha_lab.backtest.vector.run_backtest` |
 | Leak scanner | `.claude/skills/auditing-for-leakage/scripts/scan_leakage.py` |
 | Decision records | `docs/research_decisions/` |

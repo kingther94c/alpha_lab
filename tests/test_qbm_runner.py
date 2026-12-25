@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 
 import pandas as pd
+import pytest
 
 from quant_bot_manager.brokers.base import Broker
 from quant_bot_manager.core.bot import Bot
@@ -15,7 +16,7 @@ class FakeBroker(Broker):
 
     def __init__(self, *, place_empty: bool = False):
         self.orders: list = []
-        self.place_empty = place_empty           # simulate all-legs-failed / broker returns placed=[] w/o raising
+        self.place_empty = place_empty           # simulate all-legs-failed / the venue refuses every order
 
     def connect(self) -> None:
         pass
@@ -32,10 +33,10 @@ class FakeBroker(Broker):
 
     def rebalance_to_target(self, plan, *, from_flat=False):
         if self.place_empty:
-            return []                            # no leg filled (e.g. binance swallows per-leg errors -> false 'ok')
+            return [], [("perp", r.side.lower(), r.symbol, "refused") for _, r in plan.iterrows()]
         placed = [("perp", r.side.lower(), r.symbol, abs(r.qty)) for _, r in plan.iterrows()]
         self.orders += placed
-        return placed
+        return placed, []
 
     def mark_to_market(self):
         return (1000.0, 600.0, 400.0)
@@ -113,8 +114,7 @@ def test_skipped_rebalance_does_not_latch_the_day(tmp_path, monkeypatch):
 
 
 def test_failed_rebalance_does_not_latch_the_day(tmp_path, monkeypatch):
-    """An all-legs-failed fill (broker returns placed=[] without raising — the binance false-'ok')
-    must NOT stamp last_rebal_date; the next cycle must retry."""
+    """A rebalance whose orders were all refused must NOT stamp last_rebal_date; the next cycle must retry."""
     store_mod = _patch_paths(monkeypatch, tmp_path)
     from quant_bot_manager.core import runner
     broker = FakeBroker(place_empty=True)
@@ -122,7 +122,8 @@ def test_failed_rebalance_does_not_latch_the_day(tmp_path, monkeypatch):
     runner.run(bot, capital=10000.0, method="equal_capital", max_gross=2.0, interval_min=1, max_cycles=1)
 
     s = store_mod.Store("t_fail")
-    assert s.get_last_rebal_date() is None              # self-heal: empty/failed fill must retry (RED until P7-01b)
+    assert s.get_last_rebal_date() is None              # self-heal: a failed rebalance must retry
+    assert s.read_rebalances_df().iloc[0]["status"].startswith("FAILED")      # and is not reported as ok
 
 
 def test_manual_rebalance_refused_when_halted(tmp_path, monkeypatch):
@@ -296,3 +297,201 @@ def test_runner_reports_excess_of_cost_of_cash(tmp_path, monkeypatch):
     st = s.read_status()
     assert st["rf_cost"] > 300                                          # ~1yr of 4% on 10k ≈ 400 (was charged 0 before)
     assert abs(st["excess_equity"] - (st["strategy_equity"] - st["rf_cost"])) < 1e-9
+
+
+# -- one set of rules for every path: live ceilings, environment, last-moment halt, honest status -------
+
+def _bot(name, broker=None, strategy=_fake_strategy, mode="demo", **cfg):
+    broker = broker or FakeBroker()
+    broker.mode = mode
+    return Bot(name, strategy, broker, BotConfig(interval_min=1, **cfg)), broker
+
+
+def test_live_flags_are_ceilings_the_store_can_only_tighten(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+    s = store_mod.Store("t_ceiling")
+    shell = BotConfig(capital=500, max_gross=1.0, max_drawdown_pct=0.1).to_dict()
+    s.write_config({"capital": 10_000.0, "max_gross": 2.0, "max_drawdown_pct": 0.5, "method": "risk_budget"})
+    live = runner.effective_config(shell, s, "live")
+    assert (live.capital, live.max_gross, live.max_drawdown_pct, live.method) == (500, 1.0, 0.1, "equal_capital")
+    s.write_config({"capital": 200.0, "halt": True})
+    live = runner.effective_config(shell, s, "live")
+    assert live.capital == 200.0 and live.halt is True                  # tighter values and switches still apply
+    assert runner.effective_config(shell, s, "demo").max_gross == 2.0   # demo: the cockpit re-tunes freely
+
+
+def test_demo_history_is_refused_in_live_mode(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+    s = store_mod.Store("t_mode")
+    s.append_equity("2026-01-01T00:00:00+00:00", 1_000.0, 0.0, 0.0)    # written before stores were stamped
+    bot, broker = _bot("t_mode", mode="live")
+    placed, _, _, status = runner.rebalance_once(bot, BotConfig(), store=s)
+    assert placed == [] and broker.orders == [] and "belongs to 'demo'" in status
+    with pytest.raises(RuntimeError, match="belongs to 'demo'"):
+        runner.run(bot, max_cycles=1)
+    bot, broker = _bot("t_mode")
+    assert runner.rebalance_once(bot, BotConfig(), store=s)[3] == "ok"  # demo carries on
+
+
+def test_halt_pressed_while_planning_stops_the_orders(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+    s = store_mod.Store("t_late")
+
+    def slow_strategy(method="equal_capital"):
+        s.write_config({"halt": True})                                  # the operator, meanwhile
+        return _fake_strategy(method)
+
+    bot, broker = _bot("t_late", strategy=slow_strategy)
+    placed, _, _, status = runner.rebalance_once(bot, BotConfig(), store=s)
+    assert placed == [] and broker.orders == [] and status.startswith("BLOCKED")
+    assert s.get_last_rebal_date() is None
+
+
+def test_manual_rebalance_sees_and_latches_the_real_drawdown(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+    s = store_mod.Store("t_mdd")
+    # No bot running: each manual rebalance has to mark the account itself.
+    bot, broker = _bot("t_mdd", _DecliningBroker([110_000.0, 107_500.0]))   # -25% of 10k capital, -2% raw
+    cfg = BotConfig(max_drawdown_pct=0.10)
+    assert runner.rebalance_once(bot, cfg, store=s)[3] == "ok"
+    s.set_kv("last_rebal_date", "2026-01-01")                               # the next day
+    broker.orders.clear()
+    _, _, _, status = runner.rebalance_once(bot, cfg, store=s)
+    assert status.startswith("BLOCKED") and broker.orders == [] and s.get_auto_halted() is True
+
+
+def test_partial_rebalance_is_retried_and_alerted_once(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import notify, runner
+    sent: list = []
+    monkeypatch.setattr(notify, "send", lambda event, detail: sent.append(event) is None)
+    monkeypatch.setattr(runner.time, "sleep", lambda *_: None)
+
+    asked: list = []
+
+    class OneLegRefused(FakeBroker):
+        def rebalance_to_target(self, plan, *, from_flat=False):
+            asked.append(list(plan["symbol"]))
+            return [("perp", "buy", "BTC.p", 1.0)], [("perp", "sell", "ETH.p", "InsufficientFunds")]
+
+    bot, _ = _bot("t_part", OneLegRefused())
+    runner.run(bot, capital=10_000.0, max_cycles=3)
+    s = store_mod.Store("t_part")
+    assert s.get_last_rebal_date() is None and sent == ["PARTIAL"]
+    assert [x.split("(")[0] for x in s.read_rebalances_df()["status"]] == ["PARTIAL"] * 3
+    assert asked == [["BTC.p", "ETH.p"], ["ETH.p"], ["ETH.p"]]      # price drift must not re-trade the whole book
+
+
+def test_already_at_target_is_done_for_the_day(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+
+    class AtTarget(FakeBroker):
+        def rebalance_to_target(self, plan, *, from_flat=False):
+            return [], []
+
+    bot, _ = _bot("t_noop", AtTarget())
+    s = store_mod.Store("t_noop")
+    assert runner.rebalance_once(bot, BotConfig(), store=s)[3].startswith("NOOP")
+    assert "DONE" in runner.rebalance_once(bot, BotConfig(), store=s)[3]
+
+
+def test_zero_targets_reach_the_plan(tmp_path, monkeypatch):
+    _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+    seen: dict = {}
+
+    class Recorder(FakeBroker):
+        def build_plan(self, targets, capital, prices):
+            seen.update(targets=targets, prices=prices)
+            return super().build_plan(targets, capital, prices)
+
+    def one_flat(method="equal_capital"):
+        _, asof, px = _fake_strategy(method)
+        return pd.Series({"BTC.p": 0.5, "ETH.p": 0.0}), asof, px
+
+    bot, _ = _bot("t_zero", Recorder(), one_flat)
+    runner.make_plan(bot, 10_000.0, "equal_capital")
+    assert list(seen["targets"].index) == ["BTC.p", "ETH.p"] and seen["prices"]["ETH.p"] == 100.0
+
+
+def test_an_error_cycle_keeps_the_last_reading_and_the_halt_flag(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+    monkeypatch.setattr(runner.time, "sleep", lambda *_: None)
+
+    class DiesOnSecondMark(FakeBroker):
+        marks = 0
+
+        def mark_to_market(self):
+            self.marks += 1
+            if self.marks > 1:
+                raise RuntimeError("exchange down")
+            return super().mark_to_market()
+
+    s = store_mod.Store("t_err")
+    s.write_config({"halt": True})
+    bot, _ = _bot("t_err", DiesOnSecondMark())
+    runner.run(bot, max_cycles=2)
+    st = s.read_status()
+    assert "exchange down" in st["error"] and st["halted"] is True and st["equity"] == 1000.0
+
+
+def test_flags_not_given_fall_back_to_the_bots_yaml():
+    from quant_bot_manager.core import runner
+    bot, _ = _bot("t_base", capital=2_000.0, max_gross=1.0)
+    cfg = runner.baseline(bot, capital=None, max_gross=None, method="risk_budget")
+    assert (cfg.capital, cfg.max_gross, cfg.method, cfg.interval_min) == (2_000.0, 1.0, "risk_budget", 1.0)
+
+
+def test_a_plan_the_venue_cannot_fill_is_skipped_before_any_order(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+    broker = FakeBroker()
+    broker.untradable = lambda plan, capital: ["BTC.p wants 75 USDT, can hold 0"]
+    bot, _ = _bot("t_small", broker)
+    status = runner.rebalance_once(bot, BotConfig(), store=store_mod.Store("t_small"))[3]
+    assert status.startswith("SKIPPED") and "too small" in status and broker.orders == []
+
+
+def test_from_flat_is_never_repeated_the_same_day(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+    bot, _ = _bot("t_flat", FakeBroker(place_empty=True))           # e.g. timeouts: the orders may have filled
+    s = store_mod.Store("t_flat")
+    assert runner.rebalance_once(bot, BotConfig(), store=s, from_flat=True)[3].startswith("FAILED")
+    assert "DONE" in runner.rebalance_once(bot, BotConfig(), store=s, from_flat=True)[3]
+
+
+def test_a_feed_error_leaves_an_audit_row(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+
+    def broken(method="equal_capital"):
+        raise RuntimeError("feed: HYG is 14 days behind")
+
+    bot, _ = _bot("t_feed", strategy=broken)
+    s = store_mod.Store("t_feed")
+    with pytest.raises(RuntimeError, match="HYG"):
+        runner.rebalance_once(bot, BotConfig(), store=s)
+    assert "ERROR(RuntimeError: feed: HYG" in s.read_rebalances_df()["status"].iloc[0]
+
+
+def test_a_start_that_fails_to_connect_reports_it_and_claims_nothing(tmp_path, monkeypatch):
+    store_mod = _patch_paths(monkeypatch, tmp_path)
+    from quant_bot_manager.core import runner
+
+    class NoKeys(FakeBroker):
+        def connect(self):
+            raise RuntimeError("no keys")
+
+    bot, _ = _bot("t_nokeys", NoKeys(), mode="live")
+    with pytest.raises(RuntimeError, match="no keys"):
+        runner.run(bot, max_cycles=1)
+    s = store_mod.Store("t_nokeys")
+    assert "no keys" in s.read_status()["error"] and s.read_status()["last_heartbeat"] is None
+    s.claim_mode("demo")                                            # demo can still use the store

@@ -21,12 +21,16 @@ class RiskDecision:
     can_trade: bool                       # ok to place orders this cycle?
     halted: bool                          # hard stop in effect (manual halt or latched auto-halt)
     triggered_auto_halt: bool             # auto-halt tripped *this* evaluation -> caller should latch it
-    drawdown: float                       # current peak-to-now drawdown (<= 0)
+    drawdown: float                       # worst peak-to-trough drawdown of the recorded history (<= 0)
     reasons: list[str] = field(default_factory=list)
 
 
 def drawdown(equity: list[float]) -> float:
-    """Worst peak-to-current drawdown of an equity path, as a fraction <= 0 (0.0 if empty)."""
+    """Worst peak-to-trough drawdown anywhere in an equity path, as a fraction <= 0 (0.0 if empty).
+
+    The worst, not the current one: after an auto-halt is cleared the old breach is still in the
+    history, so the halt latches again on the next cycle unless ``max_drawdown_pct`` is raised too.
+    """
     peak = None
     worst = 0.0
     for e in equity:

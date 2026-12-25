@@ -15,16 +15,21 @@ import os
 
 from quant_bot_manager.core import config, runner
 from quant_bot_manager.core.registry import get_bot, list_bots
-from quant_bot_manager.core.schema import DEFAULTS, BotConfig
+from quant_bot_manager.core.schema import METHODS
 from quant_bot_manager.core.store import Store
+
+
+def _sizing(p):
+    p.add_argument("--capital", type=float, help="USDT (default: the bot's YAML)")
+    p.add_argument("--method", choices=METHODS, help="weighting (default: the bot's YAML)")
 
 
 def _common(p):
     p.add_argument("--bot", default=config.DEFAULT_BOT, help=f"one of: {list_bots()}")
     p.add_argument("--mode", choices=["demo", "testnet", "live"], default="demo")
-    p.add_argument("--capital", type=float, default=DEFAULTS["capital"])
-    p.add_argument("--method", choices=["equal_capital", "risk_budget"], default=DEFAULTS["method"])
-    p.add_argument("--max-gross", type=float, default=DEFAULTS["max_gross"])
+    _sizing(p)
+    p.add_argument("--max-gross", type=float, help="hard gross cap, x capital (default: the bot's YAML)")
+    p.add_argument("--max-drawdown", type=float, help="kill-switch, e.g. 0.1 = 10%% (default: the bot's YAML)")
     p.add_argument("--i-understand-live", action="store_true", help="required for --mode live")
 
 
@@ -43,15 +48,14 @@ def main():
     sub.add_parser("bots", help="list available bots")
     pr = sub.add_parser("run", help="continuous process")
     _common(pr)
-    pr.add_argument("--interval-min", type=float, default=DEFAULTS["interval_min"])
+    pr.add_argument("--interval-min", type=float, help="cadence in minutes (default: the bot's YAML)")
     pr.add_argument("--max-cycles", type=int, default=0)
     prb = sub.add_parser("rebalance", help="one-shot rebalance")
     _common(prb)
     prb.add_argument("--from-flat", action="store_true")
     ppl = sub.add_parser("plan", help="dry order plan (no auth)")
     ppl.add_argument("--bot", default=config.DEFAULT_BOT, help=f"one of: {list_bots()}")
-    ppl.add_argument("--capital", type=float, default=DEFAULTS["capital"])
-    ppl.add_argument("--method", choices=["equal_capital", "risk_budget"], default=DEFAULTS["method"])
+    _sizing(ppl)
     args = ap.parse_args()
     config.load_env()
 
@@ -60,22 +64,24 @@ def main():
             print(b)
         return
     if args.cmd == "plan":
-        runner.print_plan(get_bot(args.bot, "demo"), args.capital, args.method)
+        bot = get_bot(args.bot, "demo")
+        cfg = runner.baseline(bot, capital=args.capital, method=args.method)
+        runner.print_plan(bot, cfg.capital, cfg.method)
         return
     if not _live_ok(args):
         return
     bot = get_bot(args.bot, args.mode)
     if args.cmd == "run":
         runner.run(bot, capital=args.capital, method=args.method, max_gross=args.max_gross,
-                   interval_min=args.interval_min, max_cycles=args.max_cycles)
+                   max_drawdown_pct=args.max_drawdown, interval_min=args.interval_min, max_cycles=args.max_cycles)
     elif args.cmd == "rebalance":
         bot.broker.connect()
         # Same store-aware path as the runner loop, so a manual rebalance honors the kill-switch
-        # (halt / paused / latched auto-halt) read fresh from the bot's store.
-        # Precedence is store > these flags > YAML defaults (the store is a managed bot's live truth;
-        # the cockpit's "Rebalance now" passes UI=store config anyway), so a re-tuned/halted bot wins.
-        cfg = BotConfig.from_dict({**(bot.default_config or BotConfig()).to_dict(),
-                                   "capital": args.capital, "method": args.method, "max_gross": args.max_gross})
+        # (halt / paused / latched auto-halt) read fresh from the bot's store. Precedence: see
+        # runner.effective_config (demo: store > flags > YAML; live: the flags are ceilings).
+        cfg = runner.baseline(bot, capital=args.capital, method=args.method, max_gross=args.max_gross,
+                              max_drawdown_pct=args.max_drawdown)
+        print(f"[{args.mode}] in force: {runner.effective_config(cfg.to_dict(), Store(args.bot), args.mode)}")
         placed, asof, gross, status = runner.rebalance_once(
             bot, cfg, store=Store(args.bot), from_flat=args.from_flat)
         asof_s = str(asof)[:10] if asof else "—"
