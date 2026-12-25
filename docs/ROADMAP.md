@@ -54,7 +54,7 @@ data → features → forecast → weights → backtest → decision record → 
 
 - `backtest/` is the engine only; named strategies moved to `strategies/`.
 - Cost of cash is in the engine (`run_backtest(cash_rate=)`), with one cash-rate loader
-  (`fred.load_daily_cash_rate`) instead of a copy per book.
+  (`fred.load_cash_rate`) instead of a copy per book.
 - `CostScenario` and `resample_ohlcv` lifted out of the crypto notebooks.
 - The P7 book is pinned by a snapshot + no-lookahead test.
 
