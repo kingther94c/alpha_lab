@@ -53,6 +53,23 @@ def resample_ohlcv(df: pd.DataFrame, freq: str) -> pd.DataFrame:
     return df.resample(freq, label="right", closed="right").agg(agg).dropna(how="all")
 
 
+def daily_to_grid(daily: Frame, grid: pd.DatetimeIndex) -> Frame:
+    """Put date-stamped daily data onto ``grid``, carrying the last value forward.
+
+    Daily vendor data (yfinance, FRED) is indexed by a tz-naive date; crypto and intraday
+    grids are tz-aware UTC. The date is read as midnight in the grid's timezone, so the
+    value stamped ``D`` is first seen on the grid at ``D 00:00``.
+
+    That is the vendor's label, not the time the value was known: a US close stamped
+    ``D`` prints around ``D 21:00`` UTC. On open-time-stamped daily bars (Binance) the
+    bar stamped ``D`` closes after that, so the value is usable as is; on a finer grid,
+    lag the result by a day before using it as a signal.
+    """
+    idx = pd.DatetimeIndex(daily.index)
+    stamped = daily.set_axis(idx.tz_localize(grid.tz) if idx.tz is None else idx.tz_convert(grid.tz))
+    return stamped.reindex(grid.union(stamped.index)).ffill().reindex(grid)
+
+
 def forward_returns(returns: Frame, horizon: int = 1) -> Frame:
     """Forward-looking cumulative returns over the next *horizon* periods.
 

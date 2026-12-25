@@ -20,9 +20,10 @@ sys.path.insert(0, str(ROOT / "src"))
 import numpy as np
 import pandas as pd
 
-from alpha_lab.strategies import crypto_book as cb
 from alpha_lab.backtest.metrics import summary
+from alpha_lab.data.align import daily_to_grid
 from alpha_lab.data.loaders.yfinance import load_prices
+from alpha_lab.strategies import crypto_book as cb
 
 BARS, BURN = cb.BARS, cb.BURN
 EOY25 = pd.Timestamp("2025-12-31", tz="UTC")
@@ -33,12 +34,6 @@ def log(*a):
     print(*a, flush=True)
 
 
-def _align(series: pd.Series, grid) -> pd.Series:
-    s = series.copy()
-    s.index = pd.DatetimeIndex(s.index).tz_localize("UTC")
-    return s.reindex(grid).ffill()
-
-
 # ---------------------------------------------------------------- load data once
 log("=== loading 2022 -> 2026-07 (PM HOLDOUT released, audited) ===")
 bd = cb.load_book_data("2022-01-01", "2026-07-01", allow_holdout=True)
@@ -46,7 +41,7 @@ grid = bd.grid
 log("grid", grid.min().date(), "->", grid.max().date(), "| rf:", bd.rf_source)
 
 # extra FRED-free macro inputs (credit-spread proxy from yfinance credit ETFs)
-lqd = _align(load_prices("LQD", "2022-01-01", "2026-07-01")["LQD"], grid)   # investment-grade
+lqd = daily_to_grid(load_prices("LQD", "2022-01-01", "2026-07-01")["LQD"], grid)   # investment-grade
 hyg = bd.hyg                                                                # high-yield (already on grid)
 credit_rs = (hyg / lqd)        # HY/IG relative strength: falls = credit risk-off (spread widening)
 
@@ -55,7 +50,7 @@ baa = None
 try:
     from alpha_lab.data.loaders.fred import load_series
     raw = load_series("BAA10Y", start="2022-01-01", end="2026-07-01", timeout=20)["BAA10Y"].dropna()
-    baa = _align(raw, grid)
+    baa = daily_to_grid(raw, grid)
     log("FRED BAA10Y: OK")
 except Exception as e:  # noqa: BLE001
     log(f"FRED BAA10Y: unavailable ({type(e).__name__}); skipping that variant")

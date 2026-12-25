@@ -2,7 +2,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from alpha_lab.data.align import align_prices, forward_returns, resample_ohlcv
+from alpha_lab.data.align import (
+    align_prices,
+    daily_to_grid,
+    forward_returns,
+    resample_ohlcv,
+)
 
 
 def test_forward_returns_horizon_1_is_next_period():
@@ -67,3 +72,22 @@ def test_resample_ohlcv_is_right_closed_on_open_time_stamps():
     assert (bar["open"], bar["close"], bar["volume"]) == (1.0, 60.25, 60.0)
     assert (bar["high"], bar["low"]) == (60.5, 0.5)
     assert list(out.columns) == ["open", "high", "low", "close", "volume"]  # absent columns skipped
+
+
+def test_daily_to_grid_reads_dates_as_grid_midnight_and_carries_forward():
+    # Naive daily closes for Fri and Mon, with a gap on Monday for one column.
+    daily = pd.DataFrame(
+        {"a": [1.0, 2.0], "b": [10.0, np.nan]}, index=pd.to_datetime(["2024-01-05", "2024-01-08"])
+    )
+    grid = pd.date_range("2024-01-04", "2024-01-09", freq="D", tz="UTC")
+
+    out = daily_to_grid(daily, grid)
+
+    assert out.index.equals(grid)
+    assert np.isnan(out["a"].iloc[0])                              # nothing known on Thursday
+    assert out["a"].tolist()[1:] == [1.0, 1.0, 1.0, 2.0, 2.0]      # weekend carries Friday
+    assert out["b"].tolist()[1:] == [10.0] * 5                     # a missing value carries too
+
+    # A grid that never lands on midnight still sees the value from that date on.
+    offset = pd.date_range("2024-01-04 08:00", "2024-01-09 08:00", freq="D", tz="UTC")
+    assert daily_to_grid(daily["a"], offset).tolist()[1:] == [1.0, 1.0, 1.0, 2.0, 2.0]

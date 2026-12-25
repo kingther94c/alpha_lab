@@ -21,18 +21,6 @@ import numpy as np
 import pandas as pd
 
 from alpha_lab.analytics.event_study import event_car
-from alpha_lab.strategies.congress_book import (
-    backtest_weights,
-    benchmark_returns,
-    load_congress_book_data,
-    risk_on_tilt,
-    sector_tilt,
-)
-from alpha_lab.strategies.congress_signal import (
-    sector_flow_zscore,
-    sector_net_flow,
-    sector_tilt_weights,
-)
 from alpha_lab.backtest.metrics import summary
 from alpha_lab.data.congress_universe import sector_etf_map
 from alpha_lab.data.loaders.congress import (
@@ -46,6 +34,18 @@ from alpha_lab.stats.tests import (
     bootstrap_sharpe_ci,
     deflated_sharpe_ratio,
     newey_west_tstat,
+)
+from alpha_lab.strategies.congress_book import (
+    backtest_weights,
+    benchmark_returns,
+    load_congress_book_data,
+    risk_on_tilt,
+    sector_tilt,
+)
+from alpha_lab.strategies.congress_signal import (
+    sector_flow_zscore,
+    sector_net_flow,
+    sector_tilt_weights,
 )
 from alpha_lab.utils.cache import cached_parquet
 from alpha_lab.utils.paths import REPORTS_DIR, ensure_dir

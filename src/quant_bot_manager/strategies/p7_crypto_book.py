@@ -12,6 +12,7 @@ import datetime as dt
 import ccxt
 import pandas as pd
 
+from alpha_lab.data.align import daily_to_grid
 from alpha_lab.data.loaders.fred import TBILL_FALLBACK, TBILL_FALLBACK_DEFAULT
 from alpha_lab.data.loaders.yfinance import load_prices
 from alpha_lab.strategies import crypto_book as cb
@@ -45,9 +46,7 @@ def build_live_bookdata(lookback_days: int = 420) -> cb.BookData:
     funding = pd.DataFrame({leg: funding_hist(s) for leg, s in PERP_CCXT.items()}).sort_index()
     df_fund = cb._daily_funding(funding, grid)
 
-    hyg = load_prices("HYG", str(grid.min().date()), None)["HYG"]
-    hyg.index = pd.DatetimeIndex(hyg.index).tz_localize("UTC")
-    hyg = hyg.reindex(grid).ffill()
+    hyg = daily_to_grid(load_prices("HYG", str(grid.min().date()), None)["HYG"], grid)
 
     naive = grid.tz_localize(None).normalize()
     rf_daily = pd.Series([TBILL_FALLBACK.get(d.year, TBILL_FALLBACK_DEFAULT) / 365 for d in naive],
