@@ -1,6 +1,6 @@
 """P7 multi-strategy book — the research↔execution handoff.
 
-Wraps the research strategy ``alpha_lab.backtest.crypto_book`` into a live target-weight
+Wraps the research strategy ``alpha_lab.strategies.crypto_book`` into a live target-weight
 function for a Bot. Market data comes from the live Binance API (ccxt, daily, leak-safe through
 *yesterday's* close) since the Vision archives the backtest uses lag ~1 month. The signal logic
 itself is unchanged research code — that is the whole point of the two-leg split.
@@ -12,8 +12,9 @@ import datetime as dt
 import ccxt
 import pandas as pd
 
-from alpha_lab.backtest import crypto_book as cb
+from alpha_lab.data.loaders.fred import TBILL_FALLBACK, TBILL_FALLBACK_DEFAULT
 from alpha_lab.data.loaders.yfinance import load_prices
+from alpha_lab.strategies import crypto_book as cb
 
 PERP_CCXT = {"BTC.p": "BTC/USDT:USDT", "ETH.p": "ETH/USDT:USDT",
              "SOL.p": "SOL/USDT:USDT", "BNB.p": "BNB/USDT:USDT"}
@@ -49,7 +50,8 @@ def build_live_bookdata(lookback_days: int = 420) -> cb.BookData:
     hyg = hyg.reindex(grid).ffill()
 
     naive = grid.tz_localize(None).normalize()
-    rf_daily = pd.Series([cb.RF_FALLBACK.get(d.year, 0.04) / 365 for d in naive], index=grid).astype(float)
+    rf_daily = pd.Series([TBILL_FALLBACK.get(d.year, TBILL_FALLBACK_DEFAULT) / 365 for d in naive],
+                         index=grid).astype(float)
     return cb.BookData(grid=grid, perp_close=perp_close, spot_close=spot_close, funding=funding,
                        df_fund=df_fund, hyg=hyg, rf_daily=rf_daily, prices=prices,
                        rf_source="fallback", macro_source="yfinance HYG (live)")

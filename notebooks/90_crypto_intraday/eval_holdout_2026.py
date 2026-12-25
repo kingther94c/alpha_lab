@@ -1,7 +1,7 @@
 """P7 book — final out-of-sample evaluation on the 2026 PM holdout.
 
 Deliberately releases the holdout lock (allow=True; audit-logged) — this is the one-shot
-moment-of-truth the holdout was reserved for. Reuses src/alpha_lab/backtest/crypto_book.py
+moment-of-truth the holdout was reserved for. Reuses src/alpha_lab/strategies/crypto_book.py
 so the evaluated strategy is byte-identical to the research/live code.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ while not (ROOT / "src" / "alpha_lab").exists() and ROOT != ROOT.parent:
 sys.path.insert(0, str(ROOT / "src"))
 
 import numpy as np, pandas as pd
-from alpha_lab.backtest.crypto_book import load_book_data, backtest_book, combine, BURN, BARS
+from alpha_lab.strategies.crypto_book import load_book_data, backtest_book, combine, BURN, BARS
 from alpha_lab.backtest.metrics import summary
 
 OUT = ROOT / "data" / "results" / "crypto_v3_multi"; OUT.mkdir(parents=True, exist_ok=True)

@@ -27,7 +27,6 @@ SLIP = {"BTC.p": 8.0, "ETH.p": 10.0, "SOL.p": 12.0, "BNB.p": 12.0,
 SYM = {"BTCUSDT": "BTC", "ETHUSDT": "ETH", "SOLUSDT": "SOL", "BNBUSDT": "BNB"}
 PERP = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"]
 SPOT = ["BTCUSDT", "ETHUSDT"]
-RF_FALLBACK = {2022: 0.020, 2023: 0.0521, 2024: 0.0505, 2025: 0.0425, 2026: 0.043}
 # S5 vol-target (2026 fix): the macro sleeve was the hottest leg (~46-51%/yr vol) and, being
 # undefended long beta, lost -29% in 2026 when the credit gate stayed risk-on through a crypto
 # drop. Risk-normalising it to ~S5_VOLTGT/yr (leverage-capped) caps its drag. Params chosen on
@@ -85,7 +84,7 @@ def load_book_data(start: str, end: str, *, allow_holdout: bool = False,
     deliberately release the PM-holdout lock (audited) for the final OOS eval / live."""
     from alpha_lab.data.holdout import PMHoldout
     from alpha_lab.data.loaders.binance_vision import load_funding, load_klines
-    from alpha_lab.data.loaders.fred import discount_rate_to_daily_rate, load_series
+    from alpha_lab.data.loaders.fred import load_daily_cash_rate
     from alpha_lab.data.loaders.yfinance import load_prices
 
     ho = None
@@ -104,21 +103,7 @@ def load_book_data(start: str, end: str, *, allow_holdout: bool = False,
     prices = pd.concat([spot, perp], axis=1)
 
     # cost of cash
-    rf_src, rf_source = None, "fallback piecewise"
-    try:
-        rf_src = discount_rate_to_daily_rate(load_series("DTB3", start=start, end=end, timeout=25)["DTB3"].dropna())
-        rf_source = "FRED DTB3"
-    except Exception:  # noqa: BLE001
-        pass
-    naive = grid.tz_localize(None).normalize()
-    if rf_src is not None:
-        r = rf_src.copy()
-        r.index = pd.DatetimeIndex(r.index).normalize()
-        rf_daily = r.reindex(naive).ffill().fillna(0.0)
-    else:
-        rf_daily = pd.Series([RF_FALLBACK.get(d.year, 0.04) / 365 for d in naive], index=naive)
-    rf_daily.index = grid
-    rf_daily = rf_daily.astype(float)
+    rf_daily, rf_source = load_daily_cash_rate(grid, start=start, end=end)
 
     # macro (beyond price-volume): HYG credit ETF
     hyg = load_prices("HYG", start, end)["HYG"]
@@ -179,15 +164,12 @@ def sleeve_weights(bd: BookData) -> dict[str, tuple[pd.DataFrame, list[str], boo
 # Backtest + combine
 # --------------------------------------------------------------------------------------
 def _bt(bd: BookData, w: pd.DataFrame, cols: list[str], use_funding: bool):
+    """Backtest one sleeve. ``.returns`` is excess of cash: the engine charges ``rf_daily``."""
     w = w.reindex(columns=cols).reindex(bd.grid).fillna(0.0)
     fund = bd.funding[[c for c in cols if c in bd.funding.columns]] if use_funding else None
     return run_backtest(signals=w, prices=bd.prices[cols], rebalance=None, costs_bps=0.0,
-                        slippage_bps={c: SLIP[c] for c in cols}, funding=fund, bars_per_year=BARS)
-
-
-def _excess(bd: BookData, res):
-    L = res.weights.clip(lower=0).sum(axis=1)
-    return (res.returns - bd.rf_daily.reindex(L.index).fillna(0) * L).rename("r")
+                        slippage_bps={c: SLIP[c] for c in cols}, funding=fund,
+                        cash_rate=bd.rf_daily, bars_per_year=BARS)
 
 
 def backtest_book(bd: BookData):
@@ -198,7 +180,7 @@ def backtest_book(bd: BookData):
     for name, (w, cols, uf) in sw.items():
         res = _bt(bd, w, cols, uf)
         results[name] = res
-        R[name] = _excess(bd, res)
+        R[name] = res.returns
         diag[name] = {
             "source": SLEEVE_SOURCE[name],
             "gross_sharpe": summary(res.gross_returns.loc[BURN:], periods=BARS).get("Sharpe", np.nan),

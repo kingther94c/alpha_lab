@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from alpha_lab.backtest.country_momentum import (
+from alpha_lab.strategies.country_momentum import (
     country_momentum_signal,
     country_momentum_weights,
 )

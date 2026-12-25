@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import numpy as np
 
-from alpha_lab.backtest.crypto_book import BURN, backtest_book, combine, load_book_data
+from alpha_lab.strategies.crypto_book import BURN, backtest_book, combine, load_book_data
 
 OUT = ROOT / "data" / "results" / "crypto_v3_multi"
 OUT.mkdir(parents=True, exist_ok=True)

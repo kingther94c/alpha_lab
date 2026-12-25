@@ -51,7 +51,7 @@ find the edge largely gone; NANC/KRUZ outperformance is **tech beta**, not selec
 ## 4. Signal & portfolio construction
 
 - **Signal (Angle A, core):** rolling 63-day net log-mid $ flow per GICS sector → trailing 252-day z-score → long
-  top-3 / short bottom-3 sector ETFs, dollar-neutral. Built by `backtest/congress_signal.py` + `backtest/congress_book.py`.
+  top-3 / short bottom-3 sector ETFs, dollar-neutral. Built by `strategies/congress_signal.py` + `strategies/congress_book.py`.
 - **Portfolio:** dollar-neutral (long_gross=short_gross=1), weekly (W-FRI) rebalance, ~16.6× annual turnover.
 - **Costs:** 1 bp commission + 3 bp slippage one-way (conservative for liquid sector ETFs). **Cost of cash:** 3M
   T-bill (FRED DTB3) on long-gross exposure, netted in the headline ("excess of cash"). *Note:* for a self-funding
@@ -131,7 +131,7 @@ robust, adversarially-audited null — valuable because it saves capital and eff
 ## 11. Appendix / supporting artifacts
 
 - Code: `data/loaders/congress.py`, `data/congress_universe.py` + `configs/congress_ticker_sector.csv`,
-  `backtest/congress_signal.py`, `backtest/congress_book.py`, `analytics/event_study.py`, `stats/tests.py`.
+  `strategies/congress_signal.py`, `strategies/congress_book.py`, `analytics/event_study.py`, `stats/tests.py`.
 - Report: `reports/congress_signal_report.html` (regenerate: `PYTHONPATH=src python scripts/congress_signal_report.py`).
 - Tests: `tests/test_congress_signal.py`.
 - References: Ziobrowski 2004/2011; Eggers & Hainmueller 2013; Karadas 2021; Belmont 2022. Data: kadoa

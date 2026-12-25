@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from alpha_lab.backtest.sector_momentum import (
+from alpha_lab.strategies.sector_momentum import (
     express_sector_views,
     sector_momentum_signal,
     top_bottom_view_weights,

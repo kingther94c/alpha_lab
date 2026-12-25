@@ -21,14 +21,14 @@ import numpy as np
 import pandas as pd
 
 from alpha_lab.analytics.event_study import event_car
-from alpha_lab.backtest.congress_book import (
+from alpha_lab.strategies.congress_book import (
     backtest_weights,
     benchmark_returns,
     load_congress_book_data,
     risk_on_tilt,
     sector_tilt,
 )
-from alpha_lab.backtest.congress_signal import (
+from alpha_lab.strategies.congress_signal import (
     sector_flow_zscore,
     sector_net_flow,
     sector_tilt_weights,
@@ -458,8 +458,8 @@ ETF-only mandate and ignores costs/capacity; research-only.</li>
 
 <footer>
 Reusable artifacts: <code>data/loaders/congress.py</code>, <code>data/congress_universe.py</code> +
-<code>configs/congress_ticker_sector.csv</code>, <code>backtest/congress_signal.py</code>,
-<code>backtest/congress_book.py</code>, <code>analytics/event_study.py</code>, <code>stats/tests.py</code>.
+<code>configs/congress_ticker_sector.csv</code>, <code>strategies/congress_signal.py</code>,
+<code>strategies/congress_book.py</code>, <code>analytics/event_study.py</code>, <code>stats/tests.py</code>.
 Regenerate: <code>PYTHONPATH=src python scripts/congress_signal_report.py</code>.
 Decision record: <code>docs/research_decisions/2026-06-19_congressional_trading_signal.md</code>.
 Not investment advice. Past performance does not predict future results.

@@ -14,6 +14,14 @@ import pandas as pd
 
 _FRED_CSV = "https://fred.stlouisfed.org/graph/fredgraph.csv"
 
+# 3M T-bill, annualized, by year. Used only when FRED is unreachable (cost of cash).
+TBILL_FALLBACK = {
+    2014: 0.0003, 2015: 0.0005, 2016: 0.003, 2017: 0.009, 2018: 0.019, 2019: 0.021,
+    2020: 0.004, 2021: 0.0004, 2022: 0.020, 2023: 0.0521, 2024: 0.0505, 2025: 0.0425,
+    2026: 0.043,
+}
+TBILL_FALLBACK_DEFAULT = 0.04
+
 
 def load_series(
     codes: list[str] | str,
@@ -140,3 +148,31 @@ def load_cash_total_return_index(
     """Download FRED DTB3 and return a cash total-return index."""
     rates = load_series(code, start=start, end=end, timeout=timeout)[code]
     return cash_total_return_index(rates, base=base, maturity_days=maturity_days)
+
+
+def load_daily_cash_rate(
+    index: pd.DatetimeIndex,
+    *,
+    start: str | None = None,
+    end: str | None = None,
+    timeout: float = 25.0,
+) -> tuple[pd.Series, str]:
+    """Per-calendar-day 3M T-bill rate on ``index`` — the cost of cash for a backtest.
+
+    Fetches FRED ``DTB3`` and forward-fills it onto ``index`` (tz-aware or naive). If
+    FRED is unreachable, falls back to the piecewise-by-year ``TBILL_FALLBACK`` table.
+    Returns ``(rate, source)`` where ``source`` says which of the two was used.
+
+    The rate is per *calendar* day. Charged once per bar it is exact on a 365-day grid
+    (crypto) and understates financing by ~252/365 on a trading-day grid.
+    """
+    days = (index.tz_localize(None) if index.tz is not None else index).normalize()
+    try:
+        raw = load_series("DTB3", start=start, end=end, timeout=timeout)["DTB3"].dropna()
+        daily = discount_rate_to_daily_rate(raw)
+        daily.index = pd.DatetimeIndex(daily.index).normalize()
+        rate, source = daily.reindex(days).ffill().fillna(0.0), "FRED DTB3"
+    except Exception:  # noqa: BLE001 — offline / FRED down → fallback
+        vals = [TBILL_FALLBACK.get(d.year, TBILL_FALLBACK_DEFAULT) / 365 for d in days]
+        rate, source = pd.Series(vals, index=days), "fallback piecewise"
+    return rate.set_axis(index).astype(float), source

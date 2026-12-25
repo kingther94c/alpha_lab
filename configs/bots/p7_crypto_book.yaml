@@ -3,7 +3,7 @@
 #   strategy -> STRATEGIES, feed -> FEEDS, broker -> BROKERS.
 # default_config is validated by quant_bot_manager.core.schema.BotConfig.
 name: p7_crypto_book
-strategy: p7_crypto_book          # 5-sleeve crypto book (alpha_lab.backtest.crypto_book)
+strategy: p7_crypto_book          # 5-sleeve crypto book (alpha_lab.strategies.crypto_book)
 feed: live_binance               # live Binance daily klines/funding + yfinance HYG, leak-safe
 broker: binance                  # spot + USD-M futures via ccxt
 

@@ -122,7 +122,7 @@ uses.** If your momentum at month-end `t` uses data through `t` itself, you
 are leaning on the close-to-close convention — make sure execution is on
 `t+1` (the backtest engine handles this).
 
-If the helper already exists in `alpha_lab.backtest.sector_momentum` or
+If the helper already exists in `alpha_lab.strategies.sector_momentum` or
 `country_momentum`, **call the helper** rather than re-deriving. If the
 signal is new and you write it inline, file a backlog entry to migrate it
 later (see
@@ -133,7 +133,7 @@ later (see
 ## Cell 7 — Portfolio construction (code + markdown)
 
 ```python
-from alpha_lab.backtest.sector_momentum import top_bottom_view_weights
+from alpha_lab.strategies.sector_momentum import top_bottom_view_weights
 weights = top_bottom_view_weights(
     signal=momentum.reindex(prices.index, method="ffill"),
     top_n=TOP_N,

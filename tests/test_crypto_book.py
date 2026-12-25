@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from alpha_lab.backtest import crypto_book as cb
+from alpha_lab.strategies import crypto_book as cb
 
 PERP_LEGS = ["BTC.p", "ETH.p", "SOL.p", "BNB.p"]
 

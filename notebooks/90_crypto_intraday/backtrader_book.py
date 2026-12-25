@@ -1,7 +1,7 @@
 """Backtrader replication of the P7 book ("用backtrader复刻这个策略").
 
 backtrader is the *execution/portfolio engine*; the signal comes from the shared
-`alpha_lab.backtest.crypto_book` (single source of truth), so this is the same strategy.
+`alpha_lab.strategies.crypto_book` (single source of truth), so this is the same strategy.
 Each daily bar the Strategy reads the precomputed combined target weights and rebalances via
 `order_target_percent` — exactly the logic a backtrader→Binance live broker would run.
 
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import numpy as np, pandas as pd
 import backtrader as bt
-from alpha_lab.backtest.crypto_book import load_book_data, sleeve_weights, BURN, BARS
+from alpha_lab.strategies.crypto_book import load_book_data, sleeve_weights, BURN, BARS
 from alpha_lab.backtest.metrics import summary
 
 

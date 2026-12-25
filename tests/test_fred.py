@@ -95,3 +95,35 @@ def test_cash_total_return_index_accrues_calendar_day_gaps_with_today_rate():
     assert tr.iloc[0] == pytest.approx(100.0)
     assert tr.iloc[1] == pytest.approx(100.0 * (1.0 + daily.iloc[1] * 1))
     assert tr.iloc[2] == pytest.approx(tr.iloc[1] * (1.0 + daily.iloc[2] * 5))
+
+
+def test_load_daily_cash_rate_ffills_fred_onto_a_tz_aware_grid(monkeypatch):
+    quotes = pd.DataFrame(
+        {"DTB3": [5.0, 4.0]}, index=pd.to_datetime(["2024-01-02", "2024-01-04"])
+    )
+    monkeypatch.setattr(fred, "load_series", lambda *a, **k: quotes)
+    grid = pd.date_range("2024-01-01", periods=5, freq="D", tz="UTC")
+
+    rate, source = fred.load_daily_cash_rate(grid)
+
+    d5, d4 = discount_rate_to_daily_rate(quotes["DTB3"]).tolist()
+    assert source == "FRED DTB3"
+    assert rate.index.equals(grid)
+    # Nothing known before the first quote; then the last published quote carries forward.
+    assert rate.tolist() == pytest.approx([0.0, d5, d5, d4, d4])
+
+
+def test_load_daily_cash_rate_falls_back_to_the_year_table_when_fred_is_down(monkeypatch):
+    def offline(*a, **k):
+        raise OSError("no network")
+
+    monkeypatch.setattr(fred, "load_series", offline)
+    grid = pd.DatetimeIndex(["2023-12-31", "2024-01-01", "2031-06-30"])
+
+    rate, source = fred.load_daily_cash_rate(grid)
+
+    assert source == "fallback piecewise"
+    assert rate.index.equals(grid)
+    assert rate.tolist() == pytest.approx(
+        [0.0521 / 365, 0.0505 / 365, fred.TBILL_FALLBACK_DEFAULT / 365]
+    )

@@ -29,8 +29,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from alpha_lab.backtest.sector_momentum import top_bottom_view_weights
 from alpha_lab.data.congress_universe import gics_sectors, sector_etf_map
+from alpha_lab.strategies.sector_momentum import top_bottom_view_weights
 
 UNMAPPED = "Unknown"
 

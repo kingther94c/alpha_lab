@@ -11,15 +11,15 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from alpha_lab.backtest.congress_signal import (
+from alpha_lab.data.congress_universe import gics_sectors, sector_etf_map
+from alpha_lab.data.loaders.congress import _normalize_direction, amount_logmid
+from alpha_lab.stats.tests import bootstrap_sharpe_ci, deflated_sharpe_ratio
+from alpha_lab.strategies.congress_signal import (
     bucket_onto_grid,
     sector_flow_zscore,
     sector_net_flow,
     sector_tilt_weights,
 )
-from alpha_lab.data.congress_universe import gics_sectors, sector_etf_map
-from alpha_lab.data.loaders.congress import _normalize_direction, amount_logmid
-from alpha_lab.stats.tests import bootstrap_sharpe_ci, deflated_sharpe_ratio
 
 
 # ----------------------------------------------------------------------------- loaders

@@ -2,7 +2,7 @@
 
 The same code computes target weights for (a) the research backtest, (b) robustness /
 holdout evaluation, and (c) future paper/live execution, so they can never drift apart
-(same pattern as :mod:`alpha_lab.backtest.crypto_book`).
+(same pattern as :mod:`alpha_lab.strategies.crypto_book`).
 
 What it trades
 --------------
@@ -12,7 +12,7 @@ the 11 SPDR sector ETFs (Angle A) and a growth-vs-small macro tilt (Angle C).
 
 Discipline
 ----------
-- Point-in-time: signals key off ``filing_date`` (see :mod:`alpha_lab.backtest.congress_signal`).
+- Point-in-time: signals key off ``filing_date`` (see :mod:`alpha_lab.strategies.congress_signal`).
 - Backtest eval starts only once **all** sector ETFs exist (XLC's 2018 inception is the
   binding constraint), so we never "trade" an ETF before it listed.
 - Returns are reported **excess of cash** (3M T-bill financing on deployed capital), per
@@ -27,17 +27,17 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from alpha_lab.backtest.congress_signal import (
+from alpha_lab.backtest.metrics import summary
+from alpha_lab.backtest.vector import financing_cost, run_backtest
+from alpha_lab.data.congress_universe import load_ticker_sector_map, sector_etf_map
+from alpha_lab.data.loaders.congress import load_congress_trades
+from alpha_lab.strategies.congress_signal import (
     aggregate_net_flow,
     risk_on_weights,
     sector_flow_zscore,
     sector_net_flow,
     sector_tilt_weights,
 )
-from alpha_lab.backtest.metrics import summary
-from alpha_lab.backtest.vector import run_backtest
-from alpha_lab.data.congress_universe import load_ticker_sector_map, sector_etf_map
-from alpha_lab.data.loaders.congress import load_congress_trades
 
 BARS = 252
 BENCH = ["SPY", "NANC", "KRUZ"]          # buy-hold + the two congress-copy ETFs
@@ -45,11 +45,6 @@ MACRO = ["QQQ", "IWM"]                    # Angle C growth-vs-small legs
 # Conservative one-way costs for liquid sector ETFs (bps).
 COMMISSION_BPS = 1.0
 SLIPPAGE_BPS = 3.0
-# 3M T-bill fallback (annualized) when FRED is unreachable — cost of cash.
-RF_FALLBACK = {y: r for y, r in {
-    2014: 0.0003, 2015: 0.0005, 2016: 0.003, 2017: 0.009, 2018: 0.019, 2019: 0.021,
-    2020: 0.004, 2021: 0.0004, 2022: 0.020, 2023: 0.0521, 2024: 0.0505, 2025: 0.0425,
-    2026: 0.043}.items()}
 
 
 @dataclass
@@ -71,19 +66,6 @@ class CongressBookData:
         return self.sector_prices.index
 
 
-def _rf_daily(index: pd.DatetimeIndex, start: str, end: str | None) -> tuple[pd.Series, str]:
-    """Daily risk-free series on ``index`` from FRED DTB3, with a piecewise fallback."""
-    try:
-        from alpha_lab.data.loaders.fred import discount_rate_to_daily_rate, load_series
-        raw = load_series("DTB3", start=start, end=end, timeout=20)["DTB3"].dropna()
-        daily = discount_rate_to_daily_rate(raw)
-        daily.index = pd.DatetimeIndex(daily.index).normalize()
-        return daily.reindex(index.normalize()).ffill().fillna(0.0).set_axis(index), "FRED DTB3"
-    except Exception:  # noqa: BLE001 — offline / FRED down → fallback
-        vals = [RF_FALLBACK.get(d.year, 0.04) / 365.0 for d in index]
-        return pd.Series(vals, index=index, dtype="float64"), "fallback piecewise"
-
-
 def load_congress_book_data(
     start: str = "2014-01-01",
     end: str | None = None,
@@ -96,6 +78,7 @@ def load_congress_book_data(
     ``use_yfinance_sectors=False`` (default) relies on the curated CSV + cache only, so
     the build is deterministic and offline-safe; set True to also fill the tail live.
     """
+    from alpha_lab.data.loaders.fred import load_daily_cash_rate
     from alpha_lab.data.loaders.yfinance import load_prices
 
     trades = load_congress_trades(start=start, end=end, asset_types=("ST",),
@@ -112,7 +95,7 @@ def load_congress_book_data(
     firsts = [sector_prices[c].first_valid_index() for c in sector_prices.columns]
     eval_start = max(d for d in firsts if d is not None)
 
-    rf_daily, rf_source = _rf_daily(sector_prices.index, start, end)
+    rf_daily, rf_source = load_daily_cash_rate(sector_prices.index, start=start, end=end)
 
     from alpha_lab.data.congress_universe import coverage_report
     cov = coverage_report(trades.assign(gics=trades["ticker"].map(sector_of)), sector_of)
@@ -159,12 +142,6 @@ def risk_on_tilt(bd: CongressBookData, *, window: int = 63, z_window: int = 252)
 # --------------------------------------------------------------------------------------
 # Backtest + cost of cash
 # --------------------------------------------------------------------------------------
-def _excess(returns: pd.Series, weights: pd.DataFrame, rf: pd.Series) -> pd.Series:
-    """Subtract financing (rf × long-gross exposure) — the cost-of-cash hurdle."""
-    long_gross = weights.clip(lower=0).sum(axis=1)
-    return (returns - rf.reindex(returns.index).fillna(0.0) * long_gross).rename("excess")
-
-
 def backtest_weights(
     bd: CongressBookData,
     weights: pd.DataFrame,
@@ -174,12 +151,16 @@ def backtest_weights(
     costs_bps: float = COMMISSION_BPS,
     slippage_bps: float = SLIPPAGE_BPS,
 ):
-    """Run a weight panel through the engine on the eval window; return (result, excess)."""
+    """Run a weight panel through the engine on the eval window; return (result, excess).
+
+    ``result.returns`` is before financing (the report's leg/benchmark lines use it);
+    ``excess`` nets the cost of cash on the held gross-long weight.
+    """
     w = weights.loc[bd.eval_start:].reindex(columns=prices.columns).fillna(0.0)
     px = prices.loc[bd.eval_start:]
     res = run_backtest(signals=w, prices=px, rebalance=rebalance,
                        costs_bps=costs_bps, slippage_bps=slippage_bps, bars_per_year=BARS)
-    return res, _excess(res.returns, res.weights, bd.rf_daily)
+    return res, (res.returns - financing_cost(res.weights, bd.rf_daily)).rename("excess")
 
 
 # --------------------------------------------------------------------------------------

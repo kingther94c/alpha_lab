@@ -6,7 +6,7 @@ The strategy (research) lives in `alpha_lab`; the **execution engine now lives i
 
 ```
 src/quant_bot_manager/
-  strategies/p7_crypto_book.py  # live target weights (wraps alpha_lab.backtest.crypto_book)
+  strategies/p7_crypto_book.py  # live target weights (wraps alpha_lab.strategies.crypto_book)
   brokers/binance.py            # spot + USD-M futures: demo / testnet / live
   core/bot.py                   # Bot value object (strategy + broker + default config)
   core/registry.py              # assemble bots from configs/bots/*.yaml (+ strategy/feed/broker plugins)

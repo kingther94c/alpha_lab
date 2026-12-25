@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "src"))
 import numpy as np
 import pandas as pd
 
-from alpha_lab.backtest import crypto_book as cb
+from alpha_lab.strategies import crypto_book as cb
 from alpha_lab.backtest.metrics import summary
 from alpha_lab.data.loaders.yfinance import load_prices
 
@@ -129,7 +129,7 @@ if baa is not None:
 def book_with_s5(builder):
     sw = cb.sleeve_weights(bd)
     sw["S5_macro"] = builder(bd)
-    R = {name: cb._excess(bd, cb._bt(bd, w, cols, uf)) for name, (w, cols, uf) in sw.items()}
+    R = {name: cb._bt(bd, w, cols, uf).returns for name, (w, cols, uf) in sw.items()}
     R = pd.DataFrame(R)
     combos, _ = cb.combine(R)
     return R, combos
