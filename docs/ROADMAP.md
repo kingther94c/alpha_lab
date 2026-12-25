@@ -14,7 +14,7 @@ Guiding rules (from CLAUDE.md):
 
 | Area | Built | Not built |
 |------|-------|-----------|
-| **Data** | yfinance, FRED (incl. the daily cash rate), Binance Vision klines + funding, congressional disclosures, Polymarket, local files; calendars; alignment, forward returns, OHLCV resampling; PM-holdout lock with audit log | A shared price cache. yfinance and FRED are re-downloaded on every run, so a result is not reproducible once a vendor revises history |
+| **Data** | yfinance, FRED (incl. the per-bar cash rate), Binance Vision klines + funding, congressional disclosures, Polymarket, local files; dated write-once snapshots of yfinance / FRED; calendars; alignment, forward returns, OHLCV resampling; PM-holdout lock with audit log | Snapshots are opt-in per call; most existing notebooks still download live |
 | **Features** | zscore / winsorize / rank, train-only `Standardizer`, a leak-safe intraday feature set (truncation-tested) | A daily / monthly feature set for ETFs and futures (trend, carry, vol, macro) |
 | **Forecasting** | Splitters (walk-forward, purged K-fold), block bootstrap | Labels, walk-forward fit/predict, evaluation against baselines. The loop lives in notebooks 30 and 40 |
 | **Portfolio** | Equal / inverse-vol / momentum / mean-variance weights, active MV, vol target | Forecast → weights; risk parity |
@@ -62,18 +62,30 @@ Checked by: both books bit-identical before/after on synthetic data, the P7 book
 bit-identical on real 2022–2025 data, and the five edited notebooks reproducing their
 previous outputs.
 
-### Step 2 — data foundation
+### Step 2 — data foundation ✅ 2026-12
 
-- **A price cache with a snapshot date.** One accessor that writes parquet under
-  `data/interim/prices/<source>/<snapshot>/` and reads it back; a study names the
-  snapshot it used. Covers yfinance and FRED (Binance Vision is already cached).
-- **One timezone convention at the boundary.** UTC, tz-aware, inside the package. Today
-  each book patches the naive yfinance / FRED index by hand.
-- **Cash-rate day count.** `load_daily_cash_rate` returns a per-calendar-day rate; give it
-  the bar grid's day count so a trading-day book is not undercharged (backlog risk 7).
+- **Data snapshots.** `load_prices(..., snapshot="2026-12-25")` and
+  `load_series(..., snapshot=...)` read each series from
+  `data/raw/snapshots/<snapshot>/<source>/`, downloading its full history on first use
+  and never again (`alpha_lab.data.snapshot`; write-once, with a `manifest.jsonl` of
+  what was fetched when). Both books take `snapshot=`. Binance Vision archives are
+  immutable and were cached already.
+- **One timezone convention.** Daily data is indexed by tz-naive dates; crypto and
+  intraday data are tz-aware UTC; nothing else. `data.align.daily_to_grid` is the one
+  place the two meet, replacing a hand-rolled patch in the book, the bot's adapter and a
+  script. Converting daily ETF data to UTC instants was considered and dropped: a daily
+  close is a date, not an instant, and every ETF notebook relies on naive dates.
+- **Cash-rate day count.** `load_cash_rate` charges each bar the calendar days elapsed
+  since the previous one, on any grid, so a trading-day book pays a full year of cash
+  (it paid 252/365 of it). It also falls back to the year table only on a network
+  error — a bug in between used to be swallowed as "FRED is down".
 
-Exit: the P7 book and one ETF notebook run twice from the same snapshot, offline, with
-identical numbers.
+Checked by: live, first-snapshot and network-cut reruns of the P7 book (bit-identical,
+and unchanged from before), and `10_strategy_research/01_simple_cross_asset_momentum`
+executed twice from one snapshot with the network cut the second time.
+
+Still open: only that one notebook and the study template pass `snapshot=`; the other
+yfinance notebooks still download live (backlog).
 
 ### Step 3 — forecast layer
 

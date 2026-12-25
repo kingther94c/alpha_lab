@@ -84,14 +84,17 @@ not refactor unprompted.
    The notebook still defines the five sleeves inline at v3 (no S5 vol-target). The source
    of truth is `strategies/crypto_book.py` (v3.1), which is what the report scripts and the
    bot use. Rewire the notebook to call it, or mark it as the historical v3 working paper.
-7. **`strategies/congress_book.py` — cost of cash undercharged on a trading-day grid.**
-   `load_daily_cash_rate` returns a per-calendar-day rate; the congress book charges it
-   once per trading day (252/yr), so financing is ~31% light. The verdict (`reject`) does
-   not depend on it, but fix the day-count before reusing the book.
+7. **Most notebooks still download live.** Only `10_strategy_research/01_*` and the study
+   template pass `snapshot=`. The other yfinance notebooks (`10_strategy_research/02`–`12`,
+   `50_risk/*`, `80_event_study/*`) re-download on every run, so their numbers drift as
+   Yahoo re-adjusts. Pin each one the next time it is touched.
 8. **`data/align.resample_ohlcv` — coarse bars end one source bar late.** Klines are stamped
    by open time and resampled right-closed, so the 1h bar labelled 09:00 closes at 09:01.
    Consistent across signals and returns (no lookahead in P&L), but the bars are not the
    exchange's native candles. All P1–P5 numbers were produced this way.
+9. **`10_strategy_research/10_dual_momentum_gem.ipynb` fails on pandas 3.** `idxmax(axis=1)`
+   now raises on the all-NaN rows of the 12-month burn-in ("Encountered all NA values").
+   Seen 2026-12-25 on pandas 3.1; other notebooks were not swept for pandas-3 breakage.
 
 ---
 
@@ -100,7 +103,8 @@ not refactor unprompted.
 | Pattern | Was in | Now |
 |---------|--------|-----|
 | Cost of cash (`rf × gross-long`) | `crypto_book._excess`, `congress_book._excess`, notebook 60 | `backtest.vector.run_backtest(cash_rate=)` / `financing_cost` |
-| 3M T-bill daily rate + fallback table | `crypto_book.load_book_data`, `congress_book._rf_daily` | `data.loaders.fred.load_daily_cash_rate` |
+| 3M T-bill rate + fallback table | `crypto_book.load_book_data`, `congress_book._rf_daily` | `data.loaders.fred.load_cash_rate` (per bar; accrues calendar days, which also fixed the congress book's 252/365 undercharge) |
+| Daily series → UTC grid (`tz_localize` + `reindex` + `ffill`) | `crypto_book`, the bot's `p7_crypto_book` adapter, `fix_s5.py` | `data.align.daily_to_grid` |
 | `CostScenario` + config loop | notebooks 11, 20, 30, 40 | `backtest.costs` (notebook 01 keeps its own average-slippage variant) |
 | `resample_ohlcv` / `_agg` | notebooks 10, 11, 20, 30, 40 | `data.align.resample_ohlcv` |
 

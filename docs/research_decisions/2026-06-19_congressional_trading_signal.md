@@ -57,6 +57,10 @@ find the edge largely gone; NANC/KRUZ outperformance is **tech beta**, not selec
   T-bill (FRED DTB3) on long-gross exposure, netted in the headline ("excess of cash"). *Note:* for a self-funding
   market-neutral book this is a slightly **over-harsh** hurdle (the skeptic flagged it) — i.e. conservative; the verdict
   holds without it (net Sharpe 0.27 still ≪ SPY).
+  *Correction, 2026-12:* the numbers in this record charged the per-calendar-day T-bill rate once per
+  *trading* day, so the cost of cash was about 31% too low. `load_cash_rate` now accrues the calendar days
+  between bars, so a rerun would show somewhat lower excess returns. The record was not re-run — the verdict was
+  already `reject` and a larger hurdle only reinforces it.
 - **Benchmarks:** SPY buy-hold, **NANC** (Dem copy) + **KRUZ** (Rep copy) ETFs, and a sector equal-weight book.
 
 ## 5. Headline performance

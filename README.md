@@ -32,7 +32,7 @@ pip install -e ".[llm]"            # anthropic, openai, tiktoken
 ```
 configs/         YAML configs for reusable settings
 data/
-  raw/           untouched source data (gitignored contents)
+  raw/           untouched source data, incl. dated snapshots/ of vendor pulls (gitignored contents)
   interim/       cleaned / intermediate
   features/      engineered features
   results/       backtest / research outputs
@@ -88,8 +88,9 @@ make demo-up                         # start mock bot + cockpit
 The research pipeline is `data → features → weights → backtest → decision`:
 
 - `data/` — loaders (yfinance, FRED incl. the cash rate, Binance Vision klines + funding,
-  congressional disclosures, Polymarket, local files), calendars, alignment / forward returns /
-  OHLCV resampling, and the audited PM-holdout lock
+  congressional disclosures, Polymarket, local files), dated write-once snapshots of revisable
+  vendor data, calendars, alignment / forward returns / OHLCV resampling, and the audited
+  PM-holdout lock
 - `features/` — transforms (zscore, winsorize, rank, train-only `Standardizer`) and the leak-safe
   intraday feature set
 - `portfolio/` — equal-weight / inverse-vol / momentum / mean-variance weights, vol targeting

@@ -45,6 +45,8 @@ backtested best," say so and route to `reject` or `park`.
   survivorship filter.
 - **Date range:** start / end of in-sample. Note any out-of-sample window.
 - **Data sources:** which loaders, which fields. Splice cutoffs if any.
+- **Data snapshot:** the `snapshot=` name the notebook ran on (see
+  `alpha_lab.data.snapshot`), so the numbers below can be reproduced.
 - **Known gaps:** corporate actions, holiday calendars, missing days, FX
   conversion, etc.
 

@@ -72,7 +72,7 @@ Use `alpha_lab.utils.config.load_config("default")` to read YAML.
 - API keys → `.env` (copy from `.env.example`). Load via `python-dotenv`. Never hardcode.
 - Anything you wouldn't want on GitHub (private fixtures, proprietary data, API pulls tied to personal accounts) → `data/private/`. The contents are gitignored by design.
 - Never commit files from `data/raw/`, `data/private/`, or `.env`.
-- Never modify files in `data/raw/` — treat as read-only source-of-truth.
+- Never modify files in `data/raw/` — treat as read-only source-of-truth. That includes `data/raw/snapshots/<name>/`: dated, write-once pulls of yfinance / FRED data that loaders create when called with `snapshot=`. A study should pass `snapshot=` and cite the name; refresh by using a new name.
 
 ## Adding a new helper / module cleanly
 

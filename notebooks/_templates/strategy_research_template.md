@@ -74,6 +74,7 @@ bt_cfg = load_config("backtest")
 
 # Notebook-local parameters (one-off knobs go HERE, not in YAML)
 START, END = "2010-01-01", None
+SNAPSHOT = "YYYY-MM-DD"     # date of the data pull; reruns read data/raw/snapshots/<SNAPSHOT>/
 LOOKBACK_MONTHS = 12
 SKIP_MONTHS = 1
 TOP_N, BOTTOM_N = 3, 3
@@ -92,9 +93,15 @@ REBALANCE = "ME"
 import pandas as pd
 universe = pd.read_csv(CONFIGS_DIR / "us_sector_etf.csv")
 tickers = universe["signal_etf"].tolist()
-prices = load_prices(tickers, start=START, end=END)
+prices = load_prices(tickers, start=START, end=END, snapshot=SNAPSHOT)
 prices.head()
 ```
+
+> Always pass `snapshot=`. Yahoo re-adjusts past prices on every dividend, so an
+> unpinned study gives different numbers next month. The first run downloads each
+> ticker's full history into the snapshot; later runs read it and need no network.
+> To refresh the data, change the name — never delete a snapshot a decision record
+> cites.
 
 In a markdown cell, document:
 
@@ -150,7 +157,7 @@ rolling, not full-sample.
 ## Cell 8 — Costs & benchmark (code + markdown)
 
 ```python
-bench_prices = load_prices(bt_cfg["benchmark"], start=START, end=END).iloc[:, 0]
+bench_prices = load_prices(bt_cfg["benchmark"], start=START, end=END, snapshot=SNAPSHOT).iloc[:, 0]
 bench_returns = simple_returns(bench_prices)
 ```
 

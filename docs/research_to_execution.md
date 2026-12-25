@@ -49,6 +49,8 @@ Notebook-first; lift reusable logic into `src/alpha_lab/`. The loop:
 1. **Ideate** — use the `idea-generation` skill for new strategies/factors anchored to a *return source*
    (carry, trend, XS-mom, flow, macro, …). Orthogonality is engineered by return-source diversity.
 2. **Prototype in a notebook** under `notebooks/`. Keep notebooks thin — import from the package.
+   Load prices with `snapshot="<today>"` so the study keeps running on the data it was built on
+   (`alpha_lab.data.snapshot`); the first run downloads, later runs are offline and identical.
 3. **Backtest** with `alpha_lab.backtest.vector.run_backtest` (weights lagged 1 bar; per-leg slippage;
    funding on held weight). Vectorized pandas/numpy is the default.
 4. **Leak-audit** — the cardinal sins. Run the scanner, then the manual checklist:
@@ -59,7 +61,7 @@ Notebook-first; lift reusable logic into `src/alpha_lab/`. The loop:
    windows only. (Or invoke the `auditing-for-leakage` skill.)
 5. **Cost of cash** — report **excess of cash**: charge `rf_t · gross_long_notional` (financing) on top
    of commissions/slippage/funding. A flat book earns the risk-free hurdle, not zero. Pass
-   `cash_rate=` to `run_backtest` (rate from `alpha_lab.data.loaders.fred.load_daily_cash_rate`) and the
+   `cash_rate=` to `run_backtest` (rate from `alpha_lab.data.loaders.fred.load_cash_rate`) and the
    engine nets it for you.
 6. **Out-of-sample / holdout** — the moment of truth. **Design and select on in-sample only**; look at
    the PM holdout **once**. Pattern: `notebooks/90_crypto_intraday/eval_holdout_2026.py` (releases the

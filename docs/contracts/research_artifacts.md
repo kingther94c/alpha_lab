@@ -12,8 +12,15 @@ Conventions used below:
 
 - "wide" frame = `DataFrame` with `DatetimeIndex` rows, one column per asset.
 - "long" frame = `DataFrame` with explicit columns including a date column.
-- All datetimes are timezone-naive in `America/New_York` business hours
-  unless explicitly labeled otherwise.
+- Two index conventions, nothing else: **daily data is indexed by tz-naive dates**
+  (the vendor's trading date — yfinance, FRED, ETF studies); **crypto and intraday
+  data are tz-aware UTC**. No naive instants, no local timezones. Put daily data on
+  a UTC grid with `alpha_lab.data.align.daily_to_grid`, which also states when the
+  value can be used as a signal.
+- Vendor data that can be revised (yfinance, FRED) is read through a named
+  **snapshot** — `load_prices(..., snapshot="2026-12-25")` — so a study reruns on
+  the data it was run on. Snapshots live in `data/raw/snapshots/<name>/`, are
+  write-once, and the name goes in the decision record.
 - All percentages stored as **fractions** (0.01 = 1%) unless the column name
   ends in `_bps` (basis points) or `_pct` (already in percent for display).
 - Floats are `float64`; ids are `string`; booleans are `bool`.

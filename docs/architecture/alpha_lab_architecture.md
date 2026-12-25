@@ -60,6 +60,9 @@ Layered data lake. Path constants come from `alpha_lab.utils.paths`.
 
 - Never modify `raw/` in place. If you need to clean, write a new file under
   `interim/` and name it for the transform.
+- `raw/snapshots/<name>/` holds dated, write-once pulls of revisable vendor data
+  (yfinance, FRED), written by the loaders when called with `snapshot=`. A study
+  that cites a snapshot depends on it: refresh by using a new name, not by deleting.
 - `interim/` and `features/` are caches — assume they can be deleted and
   rebuilt. Don't ship analysis that depends on an interim file that no
   notebook can regenerate.
@@ -226,6 +229,7 @@ Every reusable helper or new study must consider:
 | Hidden beta                       | Report active stats vs benchmark, factor decomposition  |
 | Turnover / cost blindness         | Always include cost drag in `backtest.vector`; report   |
 | Free leverage / cost of cash      | Pass `cash_rate=` to `run_backtest`; report excess      |
+| Vendor revises history            | Load with `snapshot=`; cite the name in the record      |
 | Regime dependency                 | Diagnose performance in vol / drawdown regimes          |
 | Capacity                          | Report leg-level dollar size & implied ADV utilization  |
 
