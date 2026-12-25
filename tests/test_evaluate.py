@@ -1,0 +1,39 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from alpha_lab.ml.evaluate import forecast_skill, qlike
+
+
+def test_qlike_is_zero_when_right_and_harsher_on_under_forecasts():
+    assert qlike(pd.Series([0.04]), pd.Series([0.04])).iloc[0] == pytest.approx(0.0)
+    under = qlike(pd.Series([0.04]), pd.Series([0.02])).iloc[0]     # forecast half the truth
+    over = qlike(pd.Series([0.04]), pd.Series([0.08])).iloc[0]      # forecast double the truth
+    assert under > over > 0
+
+
+def test_forecast_skill_of_a_better_and_an_identical_forecast():
+    idx = pd.date_range("2018-01-01", periods=1000, freq="D")
+    rs = np.random.RandomState(0)
+    base = pd.Series(1.0 + 0.2 * rs.rand(1000), index=idx)
+    better = base * 0.8 + 0.02 * rs.randn(1000)
+
+    out = forecast_skill(better, base, lags=5)
+    assert out["skill"] == pytest.approx(1 - better.mean() / base.mean())
+    assert 0.15 < out["skill"] < 0.25
+    assert out["dm_t"] > 5 and out["win_rate"] == 1.0 and out["n"] == 1000
+
+    same = forecast_skill(base, base)
+    assert same["skill"] == 0.0 and same["win_rate"] == 0.0
+
+
+def test_forecast_skill_uses_only_common_points_and_averages_across_assets():
+    idx = pd.date_range("2020-01-01", periods=4, freq="D")
+    model = pd.DataFrame({"a": [1.0, 1.0, np.nan, 1.0], "b": [3.0, 1.0, 1.0, 1.0]}, index=idx)
+    base = pd.DataFrame({"a": [2.0, 2.0, 2.0, np.nan], "b": [2.0, 2.0, 2.0, 2.0]}, index=idx)
+
+    out = forecast_skill(model, base, freq="D")
+
+    # Per-date means over the cells both have: model [2, 1, 1, 1], baseline [2, 2, 2, 2].
+    assert out["loss"] == pytest.approx(1.25) and out["baseline_loss"] == pytest.approx(2.0)
+    assert out["win_rate"] == pytest.approx(0.75) and out["n"] == 4

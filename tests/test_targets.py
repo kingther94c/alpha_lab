@@ -1,0 +1,34 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from alpha_lab.data.holdout import PMHoldout
+from alpha_lab.ml.targets import forward_realized_variance
+
+
+def test_forward_realized_variance_sums_the_next_h_squared_returns():
+    r = pd.Series([0.01, 0.02, -0.03, 0.01, 0.00, 0.02])
+    fwd = forward_realized_variance(r, horizon=2)
+    # fwd[t] = r[t+1]^2 + r[t+2]^2 — nothing from bar t itself.
+    assert fwd.iloc[0] == pytest.approx(0.02**2 + 0.03**2)
+    assert fwd.iloc[3] == pytest.approx(0.00**2 + 0.02**2)
+    assert fwd.iloc[-2:].isna().all()          # no full window left
+
+
+def test_forward_realized_variance_is_nan_if_the_window_has_a_gap():
+    r = pd.DataFrame({"a": [0.01, np.nan, 0.02, 0.01, 0.03], "b": 0.01})
+    fwd = forward_realized_variance(r, horizon=2)
+    assert fwd["a"].isna().tolist() == [True, False, False, True, True]
+    assert fwd["b"].iloc[0] == pytest.approx(2e-4)
+
+
+def test_forward_realized_variance_masks_labels_that_reach_into_the_holdout():
+    idx = pd.date_range("2022-12-20", periods=20, freq="D")
+    r = pd.Series(0.01, index=idx)
+    ho = PMHoldout(pd.Timestamp("2023-01-01", tz="UTC"), pd.Timestamp("2024-01-01", tz="UTC"))
+
+    fwd = forward_realized_variance(r, horizon=3, holdout=ho)
+
+    # 2022-12-28 is the last decision time whose 3-bar window ends before the holdout.
+    assert fwd.loc[:"2022-12-28"].notna().all()
+    assert fwd.loc["2022-12-29":].isna().all()

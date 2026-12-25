@@ -51,6 +51,21 @@ def vol_target_scalar(
     return scalar.clip(lower=min_leverage, upper=max_leverage)
 
 
+def vol_sized_weights(
+    forecast_vol: pd.DataFrame, *, target_vol: float = 0.10, max_leverage: float = 1.5
+) -> pd.DataFrame:
+    """Size each asset to ``target_vol`` from a forecast of its annualized volatility.
+
+    ``forecast_vol`` is a forecast panel (index = decision time, columns = asset). The
+    weight is ``target_vol / forecast``, capped at ``max_leverage``. No lag is applied
+    here: the panel is indexed by decision time and ``run_backtest`` trades a bar later.
+    Divide by the number of assets for an equal-risk book.
+    """
+    if target_vol <= 0:
+        raise ValueError("target_vol must be > 0")
+    return (target_vol / forecast_vol).clip(upper=max_leverage)
+
+
 def apply_vol_target(
     weights: pd.DataFrame,
     asset_returns: pd.DataFrame,

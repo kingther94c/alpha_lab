@@ -146,7 +146,18 @@ def safe_forward_returns(
         raise ValueError("horizon must be >= 1")
     if holdout is None:
         holdout = PMHoldout.from_config()
-    fwd = _fwd(returns, horizon=horizon)
+    return mask_forward_labels(_fwd(returns, horizon=horizon), horizon, holdout)
+
+
+def mask_forward_labels(
+    labels: pd.DataFrame | pd.Series, horizon: int, holdout: PMHoldout
+) -> pd.DataFrame | pd.Series:
+    """NaN every forward-looking label whose window ``t+1 .. t+horizon`` touches the holdout.
+
+    Works for any label built from the next ``horizon`` bars (returns, realized
+    variance, ...). Non-time-indexed input is returned unchanged.
+    """
+    fwd = labels
     if not isinstance(fwd.index, pd.DatetimeIndex):
         return fwd
     idx = _to_utc(fwd.index)
