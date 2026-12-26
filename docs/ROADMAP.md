@@ -14,12 +14,12 @@ Guiding rules (from CLAUDE.md):
 
 | Area | Built | Not built |
 |------|-------|-----------|
-| **Data** | yfinance, FRED (incl. the per-bar cash rate), Binance Vision klines + funding, congressional disclosures, Polymarket, local files; dated write-once snapshots of yfinance / FRED; calendars; alignment, forward returns, OHLCV resampling; PM-holdout lock with audit log | Snapshots are opt-in per call; most existing notebooks still download live |
+| **Data** | yfinance, FRED (incl. the per-bar cash rate), Kenneth French portfolios, a US stock and bond panel from 1962, Binance Vision klines + funding, congressional disclosures, Polymarket, local files; dated write-once snapshots of yfinance / FRED / French; calendars; alignment, forward returns, OHLCV resampling; PM-holdout lock with audit log | Snapshots are opt-in per call; most existing notebooks still download live |
 | **Features** | zscore / winsorize / rank, train-only `Standardizer`, a leak-safe intraday feature set (truncation-tested); carry, momentum, value and skewness across assets | A daily / monthly feature set for ETFs and futures (trend, carry, vol, macro) |
 | **Forecasting** | Holdout-masked labels (forward return and its cross-sectional rank, forward realized variance, forward max drawdown), walk-forward fit/predict with purging, skill against a baseline (QLIKE, Brier, Diebold–Mariano, rank-IC edge); splitters, block bootstrap | A daily / monthly feature set in the package (the four studies built theirs inline) |
 | **Portfolio** | Equal / inverse-vol / momentum / mean-variance weights, active MV, vol target, vol forecast → weights | Rank → tilt weights; risk parity |
 | **Backtest** | Vector engine: 1-bar lag, commission, per-symbol slippage, perp funding, cost of cash; cost scenarios; metrics; Backtrader cross-check; append-only run log (trial count) | — |
-| **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum, multi-asset trend, composite and macro state (all rejected) | — |
+| **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum, multi-asset trend, composite and macro state, seven overlays on an 80/20 core (all rejected) | — |
 | **Analytics / stats** | Returns, IC (scalar and per date), quantile returns, risk contributions, CVaR, event study; rolling OLS; bootstrap Sharpe CI, deflated Sharpe, Newey-West t-stat | IC decay; exposure; regimes |
 | **Reporting** | Plotly equity / drawdown / monthly heatmap | A shared HTML report renderer (two per-study scripts exist) |
 | **Execution** | `quant_bot_manager`: Binance broker (demo / testnet / gated live), runner, SQLite store, risk kill-switch, Streamlit cockpit, CLI | — |
@@ -223,9 +223,14 @@ a study has to improve on it.
 + 1.5%; the borrowing cost decides it. Macro state did not improve it. **Lead:** steering the overlay by trend did, in both
 eras, on data where trend had already been seen.
 
-**The 80/20 core plus a trend-steered overlay — waiting for the holdout** (`notebooks/10_strategy_research/17_core_8020_trend_overlay.ipynb`).
+**The 80/20 core plus a trend-steered overlay — [`needs_revision`](research_decisions/2026-12-26_core8020_slate.md)** (`notebooks/10_strategy_research/17_core_8020_trend_overlay.ipynb`).
 On 1992–2022 it adds 0.12 of Sharpe (t = 2.3) at T-bills + 1.5%, and passes its gate. Rules and holdout code are committed
-(`952a029`); the holdout is opened only when the user says so. The decision record follows the outcome.
+(`952a029`). A free test on 1964–1991 with Treasuries only did not support it: better than a fixed sleeve (+0.05), no better than the core
+(−0.01). **The holdout stays locked.** Next: test its gold and commodity part before 1992.
+
+**Seven published effects on the 80/20 core — done 2026-12-26, all [`reject`](research_decisions/2026-12-26_core8020_slate.md).** Low volatility,
+variance premium, turn of the month, rebound after a fall, steep curve, stock factors, winter. Stock factors came closest (t = 3.6) but
+added nothing after 2008.
 
 Mutual funds extend most asset classes to the early 1990s, which doubles the sample for the next studies.
 
