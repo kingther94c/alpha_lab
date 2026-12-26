@@ -1,0 +1,60 @@
+"""Gold and commodity histories from before the funds: Bundesbank daily fixings and AQR's futures portfolio.
+
+Free downloads, stored through a snapshot. ``end`` is always exclusive.
+"""
+
+from __future__ import annotations
+
+import io
+
+import httpx
+import pandas as pd
+
+from alpha_lab.data import snapshot as snap
+
+_BUNDESBANK = "https://api.statistiken.bundesbank.de/rest/download/{key}?format=csv&lang=en"
+_AQR = "https://www.aqr.com/-/media/AQR/Documents/Insights/Data-Sets/Commodities-for-the-Long-Run-Index-Level-Data-Monthly.xlsx"
+GRAMS_PER_OUNCE = 31.1034768
+
+
+def _get(url: str) -> bytes:
+    resp = httpx.get(url, timeout=60.0, follow_redirects=True)
+    resp.raise_for_status()
+    return resp.content
+
+
+def _bundesbank_table(text: str) -> pd.DataFrame:
+    """Dated rows of a Bundesbank CSV; the lines above them describe the series, and "." marks no value."""
+    rows = pd.read_csv(io.StringIO(text), header=None, names=["Date", "value", "flag"])
+    rows = rows[rows["Date"].astype(str).str.fullmatch(r"\d{4}-\d{2}-\d{2}")]
+    value = pd.to_numeric(rows["value"], errors="coerce")
+    return pd.DataFrame({"value": value.to_numpy()}, index=pd.DatetimeIndex(rows["Date"], name="Date")).dropna()
+
+
+def load_bundesbank_daily(key: str, *, end: str, snapshot: str) -> pd.Series:
+    """One daily Bundesbank series, e.g. ``"BBEX3/D.USD.DEM.AA.AC.000"``."""
+    frame = snap.read(snapshot, "bundesbank", key)
+    if frame is None:
+        frame = snap.write(snapshot, "bundesbank", key, _bundesbank_table(_get(_BUNDESBANK.format(key=key)).decode("utf-8-sig")))
+    return frame.loc[frame.index < pd.Timestamp(end), "value"]
+
+
+def load_frankfurt_gold(*, end: str, snapshot: str) -> pd.Series:
+    """Dollar gold price per ounce, daily from 1968-06 to 1998: the Frankfurt fixing in marks at that day's fixing of the dollar."""
+    marks_per_kg = load_bundesbank_daily("BBEX3/D.XAU.DEM.EA.AC.C01", end=end, snapshot=snapshot)
+    marks_per_dollar = load_bundesbank_daily("BBEX3/D.USD.DEM.AA.AC.000", end=end, snapshot=snapshot)
+    return (marks_per_kg / marks_per_dollar * GRAMS_PER_OUNCE / 1000).dropna().rename("gold")
+
+
+def load_aqr_commodities(*, end: str, snapshot: str) -> pd.Series:
+    """Monthly excess return of an equal-weight commodity futures portfolio since 1877, gross of costs.
+
+    From Levine, Ooi, Richardson and Sasseville, "Commodities for the Long Run". Month-end prices, roll yield included.
+    """
+    frame = snap.read(snapshot, "aqr", "commodities")
+    if frame is None:
+        raw = pd.read_excel(io.BytesIO(_get(_AQR)), sheet_name=0, header=10, index_col=0)
+        raw = raw[["Excess return of equal-weight commodities portfolio"]].set_axis(["excess"], axis=1).dropna().astype(float)
+        raw.index = pd.DatetimeIndex(pd.to_datetime(raw.index), name="Date")
+        frame = snap.write(snapshot, "aqr", "commodities", raw)
+    return frame.loc[frame.index < pd.Timestamp(end), "excess"]
