@@ -7,8 +7,11 @@
 | **Slug**         | `industry-relative`                                                |
 | **Date**         | 2026-12-26                                                         |
 | **Researcher**   | Kelvin (run by Claude in a cloud session)                          |
-| **Status**       | `needs_revision`: residual momentum goes on to a test with real ETFs. `reject` for macro sensitivities. Fast price models and trees are not carried on |
+| **Status**       | `reject` (was `needs_revision`; changed the same day after the ETF test) |
+| **Superseded by**| [`industry-etf-momentum`](2026-12-26_industry_etf_momentum.md) |
 | **Notebook**     | `notebooks/10_strategy_research/25_industry_relative_forecast.ipynb` |
+
+> **Correction.** The momentum result from 1998 rests on 1998–2000, which gave 54% of it. From 2001 the Sharpe ratio is 0.23 (t 1.1) on these indices and 0.07 on ETFs. The text below is as written before that was known.
 
 ## Question and method
 

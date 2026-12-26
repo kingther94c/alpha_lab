@@ -242,9 +242,10 @@ timing are separate strategies.
 **A forecasting framework with macro indicators — done 2026-12-26, [`reject`](research_decisions/2026-12-26_macro_forecast.md) for monthly timing of asset classes.** Universe, indicator library
 (14 unrevised macro series), out-of-sample forecast and weights are separate parts (`data.macro_indicators`, `ml.return_forecast`). No indicator beat luck, and macro added nothing to trend.
 
-**Forecasting infrastructure and relative industry returns — done 2026-12-26, [`needs_revision`](research_decisions/2026-12-26_industry_relative.md).** Shared pieces for every study (`backtest.evaluation`,
+**Forecasting infrastructure and relative industry returns — done 2026-12-26, [`reject`](research_decisions/2026-12-26_industry_relative.md).** Shared pieces for every study (`backtest.evaluation`,
 `features.market_neutral`, `portfolio.neutral`, panel forecasts; guide: [forecasting_framework.md](forecasting_framework.md)). With beta taken out, 49 US industries are predictable, mostly before 1998;
-residual momentum survives costs and late trading, macro sensitivities add nothing. Next: the momentum rule on listed ETFs, then ask about the holdout.
+macro sensitivities add nothing. The momentum rule on 31 listed ETFs earns a Sharpe ratio of 0.07 in 2001–2022 ([`reject`](research_decisions/2026-12-26_industry_etf_momentum.md)); more than half of its return
+since 1998 came from 1998–2000. The only tactical candidate that passed its design rules is still `combined` (notebook 22), whose holdout is locked.
 The framework stays. **Next: relative returns across 49 industries**, where there is far more evidence per month.
 
 Mutual funds extend most asset classes to the early 1990s, which doubles the sample for the next studies.
