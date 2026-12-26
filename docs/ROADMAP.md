@@ -249,6 +249,9 @@ since 1998 came from 1998–2000.
 
 **Tactical `combined`: holdout opened 2026-12-26, [`reject`](research_decisions/2026-12-26_two_layer_allocation.md).** 2023–2026 Sharpe ratio 0.40, against 0.55 for always holding the same assets and 0.83 for 80/20.
 80/20 stays the benchmark and there is no timing candidate left. Data from 2023 on for its twelve funds is used up as a holdout.
+
+**Forward record — started 2026-12-26.** With the history used up, new evidence has to come from time. `scripts/forward.py` records six frozen rules every month and scores them later
+([how it works](forecasting_framework.md#forward-record), [current state](../experiments/forward/README.md)).
 The framework stays. **Next: relative returns across 49 industries**, where there is far more evidence per month.
 
 Mutual funds extend most asset classes to the early 1990s, which doubles the sample for the next studies.

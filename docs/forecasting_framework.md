@@ -37,3 +37,12 @@ on the market. So in a selection study:
 - Macro series that are revised later are not used, unless as first published.
 - Design on data to 2022. The holdout from 2023 is opened once per finalist, with the user's go-ahead.
 - Report what the study could have found: plant a signal of known strength and see how often it is detected.
+
+## Forward record
+
+`python scripts/forward.py` writes what every frozen rule decides at month-end into `experiments/forward/ledger.csv` and scores earlier decisions in `experiments/forward/README.md`. It places no orders.
+
+- A decision earns from the first close **after** it was recorded. Running late starts it late; nothing is filled in backwards.
+- The ledger is append-only, and each month is committed: the commit time is the evidence.
+- Rules are frozen in `backtest.forward.RULES`, and `tests/test_forward.py` fails when one of them changes. To try something new, add a rule under a new name.
+- A new idea can go in on the day it is written down, whatever its author has already seen of the past.
