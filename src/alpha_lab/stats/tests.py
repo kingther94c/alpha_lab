@@ -9,6 +9,7 @@ Guards against the two ways a backtest lies (research-plan §7): **data-snooping
 - :func:`deflated_sharpe_ratio` — Bailey & López de Prado DSR: probability the best
   Sharpe found across N trials is truly > 0, after deflating for selection.
 - :func:`newey_west_tstat` — HAC t-stat of the mean return.
+- :func:`sharpe_difference` — strategy vs benchmark at equal volatility.
 """
 
 from __future__ import annotations
@@ -105,3 +106,19 @@ def newey_west_tstat(returns, *, lags: int | None = None) -> float:
         var += 2 * w * np.mean(e[lag:] * e[:-lag])
     se = np.sqrt(var / n)
     return float(r.mean() / se) if se > 0 else float("nan")
+
+
+def sharpe_difference(returns, benchmark, *, periods: int = 252) -> dict:
+    """Compare a strategy with its benchmark at equal volatility, on their common dates.
+
+    The strategy is rescaled to the benchmark's full-sample volatility, so ``diff`` (difference in
+    annualized Sharpe) is not a reward for running more risk. ``t`` is the Newey-West t-stat of the
+    daily difference; ``excess`` is that difference per year at the benchmark's volatility.
+    Both streams should be in excess of cash.
+    """
+    both = pd.concat([pd.Series(returns), pd.Series(benchmark)], axis=1, join="inner").dropna()
+    r, b = both.iloc[:, 0], both.iloc[:, 1]
+    gap = r * (b.std() / r.std()) - b
+    s_r, s_b = annualized_sharpe(r, periods), annualized_sharpe(b, periods)
+    return {"sharpe": s_r, "benchmark": s_b, "diff": s_r - s_b, "t": newey_west_tstat(gap),
+            "excess": float(gap.mean() * periods), "corr": float(r.corr(b))}
