@@ -19,7 +19,7 @@ Guiding rules (from CLAUDE.md):
 | **Forecasting** | Holdout-masked labels (forward return and its cross-sectional rank, forward realized variance, forward max drawdown), walk-forward fit/predict with purging, skill against a baseline (QLIKE, Brier, Diebold–Mariano, rank-IC edge); splitters, block bootstrap | A daily / monthly feature set in the package (the four studies built theirs inline) |
 | **Portfolio** | Equal / inverse-vol / momentum / mean-variance weights, active MV, vol target, vol forecast → weights | Rank → tilt weights; risk parity |
 | **Backtest** | Vector engine: 1-bar lag, commission, per-symbol slippage, perp funding, cost of cash; cost scenarios; metrics; Backtrader cross-check; append-only run log (trial count) | — |
-| **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum, multi-asset trend, composite and macro state, seven overlays on an 80/20 core (all rejected) | — |
+| **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum, multi-asset trend, composite and macro state, seven overlays on an 80/20 core (all rejected); tactical timing of regions, resources and bonds (passed its design rules, waiting for the holdout) | — |
 | **Analytics / stats** | Returns, IC (scalar and per date), quantile returns, risk contributions, CVaR, event study; rolling OLS; bootstrap Sharpe CI, deflated Sharpe, Newey-West t-stat | IC decay; exposure; regimes |
 | **Reporting** | Plotly equity / drawdown / monthly heatmap | A shared HTML report renderer (two per-study scripts exist) |
 | **Execution** | `quant_bot_manager`: Binance broker (demo / testnet / gated live), runner, SQLite store, risk kill-switch, Streamlit cockpit, CLI | — |
@@ -232,6 +232,12 @@ not at all without 1979–80. **The holdout was never opened.** Lead: trend is a
 **Seven published effects on the 80/20 core — done 2026-12-26, all [`reject`](research_decisions/2026-12-26_core8020_slate.md).** Low volatility,
 variance premium, turn of the month, rebound after a fall, steep curve, stock factors, winter. Stock factors came closest (t = 3.6) but
 added nothing after 2008.
+
+**Two layers — studied 2026-12-26, [decision record](research_decisions/2026-12-26_two_layer_allocation.md).** From here the long-term allocation and the tactical
+timing are separate strategies.
+- *Long-term:* 80/20 stays the benchmark. No fixed mix was clearly better over 1975–2022; 60/40 was calmer for 0.7 points a year less.
+- *Tactical, on its own capital against cash:* the combined timing of regions, resources and bonds **passed its design rules** (Sharpe 0.73 over 1976–2022, 80/20
+  has 0.49). Swapping out of SPY did not work. **Next: the user decides whether to open the holdout once for it** (`23_tactical_holdout.ipynb`, locked).
 
 Mutual funds extend most asset classes to the early 1990s, which doubles the sample for the next studies.
 

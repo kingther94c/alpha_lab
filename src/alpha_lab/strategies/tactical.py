@@ -44,3 +44,41 @@ def size_by_monthly_vol(
     returns = prices.pct_change(fill_method=None)
     vol = returns.rolling(window, min_periods=12).std() * np.sqrt(12)
     return shares * vol_sized_weights(vol, target_vol=target_vol, max_leverage=max_leverage).fillna(0.0)
+
+
+REGIONS = ("SPY", "VGK", "EWJ", "EEM", "FXI")
+RESOURCES = ("COPX", "XLE", "GDX", "GLD", "DBC")
+BONDS = ("TLT", "IEF")
+
+
+def _against_spy(weights: pd.DataFrame) -> pd.DataFrame:
+    return weights.assign(SPY=weights["SPY"] - weights.sum(axis=1))
+
+
+def timing_weights(
+    prices: pd.DataFrame, cash: pd.Series, *, lookbacks: Sequence[int] = LOOKBACKS, slots: int = 2
+) -> dict[str, pd.DataFrame]:
+    """Month-end target weights of the timing strategies, each on its own capital; the rest is cash, above one is borrowed.
+
+    ``regions`` and ``resources`` hold their strongest ``slots`` assets that beat cash, ``bonds`` each bond fund that does, and
+    ``combined`` is a third of each. ``swap`` holds the strongest assets that also beat SPY, against a short in SPY.
+    """
+    def pick(menu: Sequence[str], n: int, than: str | None = None) -> pd.DataFrame:
+        return size_by_monthly_vol(leaders(prices, cash, menu, slots=n, lookbacks=lookbacks, than=than), prices)
+
+    out = {"regions": pick(REGIONS, slots), "resources": pick(RESOURCES, slots), "bonds": pick(BONDS, 2)}
+    swap = _against_spy(pick([*REGIONS[1:], *RESOURCES], slots, "SPY"))
+    return {**out, "swap": swap, "combined": sum(out.values()) / 3}
+
+
+def always_held_weights(prices: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """The same menus and sizing without timing: equal shares of every asset with a year of history."""
+    live = (prices.notna() & prices.shift(12).notna()).astype(float)
+
+    def hold(menu: Sequence[str]) -> pd.DataFrame:
+        menu = list(menu)
+        share = live[menu].div(live[menu].sum(axis=1).clip(lower=1), axis=0).reindex(columns=prices.columns, fill_value=0.0)
+        return size_by_monthly_vol(share, prices)
+
+    out = {"regions": hold(REGIONS), "resources": hold(RESOURCES), "bonds": hold(BONDS)}
+    return {**out, "swap": _against_spy(hold([*REGIONS[1:], *RESOURCES])), "combined": sum(out.values()) / 3}
