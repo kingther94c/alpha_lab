@@ -197,9 +197,9 @@ inside one asset class (sectors above all) shares one large market factor.
 | Order | Study | Universe | All series from | Compared with |
 |---|---|---|---|---|
 | 1 | Multi-asset macro. Trend and a four-signal composite: done, `reject`. Left: macro state | equities, rates, credit, gold, commodities | 2008 as ETFs; 1992 with fund stand-ins | static risk-balanced mix; 60/40 |
-| 2 | Country rotation: momentum, value, both | 18 country ETFs | 2012 for all, 2004 without INDA | equal weight |
-| 3 | Sector rotation | 11 sector SPDRs | 2018 for all, 1999 for nine | SPY and equal weight |
-| 4 | Factor rotation | MTUM, VLUE, QUAL, USMV, SIZE | 2013-07 | equal weight of the same factors |
+| 2 | Country rotation on four signals: done, `reject` | 25 country ETFs | 1998 for 17 of them | equal weight |
+| 3 | Sector rotation: on hold | 11 sector SPDRs | 2018 for all, 1999 for nine | SPY and equal weight |
+| 4 | Factor rotation: on hold | MTUM, VLUE, QUAL, USMV, SIZE | 2013-07 | equal weight of the same factors |
 
 **Multi-asset trend — done 2026-12-26, [`reject`](research_decisions/2026-12-26_multi_asset_trend.md), narrowly.**
 Against a static risk-balanced mix at equal volatility it added 0.18 of Sharpe over 1992–2022 with t = 1.96, against a
@@ -208,7 +208,12 @@ bar of 2; almost all of it came after 2008. It did cut losses in slow bear marke
 **Carry, momentum, value and skewness combined — done 2026-12-26,
 [`reject`](research_decisions/2026-12-26_multi_asset_composite.md), clearly.** Tilting the same mix by the four signals changed
 its Sharpe by −0.03. Only momentum helped; the other three diluted it. Across nine unlike assets these ranks say
-little, so the signals move on to country rotation, where the assets are comparable.
+little.
+
+**The same four signals across 25 countries — done 2026-12-26,
+[`reject`](research_decisions/2026-12-26_country_rotation_composite.md).** The change in Sharpe was −0.02, and the test was sharp enough
+to see a gain of 0.06. Zero costs would not have helped. Sectors and factors have fewer assets and less history, so
+running these signals there is on hold until there is a different idea to test.
 
 Mutual funds extend most asset classes to the early 1990s, which doubles the sample for the next studies.
 
