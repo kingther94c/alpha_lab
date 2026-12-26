@@ -92,7 +92,8 @@ def financing_cost(held: pd.DataFrame, cash_rate: pd.Series | float) -> pd.Serie
 
     ``cash_rate`` is the per-period risk-free rate at the frequency of ``held.index`` (a
     Series is aligned to it; missing periods charge nothing). Only long exposure is
-    financed — the repo's convention, slightly harsh on a self-funding long/short book.
+    financed and short proceeds earn nothing — the repo's convention, harsh on a long/short book when rates are
+    high. For interest on shorts use ``returns + financing_costs - cash_rate * weights.sum(axis=1)``.
     """
     long_gross = held.clip(lower=0).sum(axis=1)
     if isinstance(cash_rate, pd.Series):

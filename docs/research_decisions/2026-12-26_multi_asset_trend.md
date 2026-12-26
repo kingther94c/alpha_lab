@@ -65,8 +65,9 @@ Excess of cash, after costs. Pooled = both eras, each scaled to 10% volatility.
   against −17%. The fast 2020 fall was not avoided: −19% against −23%.
 - **Timing, not just holding less:** against a constant position of the same average size, timing earned 1.4% a year
   in the ETF era (t = 2.3) and 0.7% in the fund era (t = 1.3). Most of it came from bonds (IEF, LQD), not equities.
-- **Long/short is worse than the static mix in the fund era** (0.45 against 0.89) and better in the ETF era (0.72 against
-  0.46, t = 0.8). Adding the dollar did not help it.
+- **Long/short is about as good as the static mix:** worse in the fund era (0.68 against 0.89), better in the ETF era (0.76
+  against 0.46, t = 1.0). Adding the dollar did not help it. (Corrected 2026-12-26: the first version gave short
+  proceeds no interest and showed 0.45 and 0.72.)
 
 ## 7. Robustness
 
