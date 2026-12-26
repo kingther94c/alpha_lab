@@ -44,6 +44,12 @@ def cross_sectional_rank(df: pd.DataFrame, pct: bool = True) -> pd.DataFrame:
     return df.rank(axis=1, pct=pct)
 
 
+def centered_rank(df: pd.DataFrame) -> pd.DataFrame:
+    """Rank each row across columns onto [-1, 1], mean zero. NaN stays NaN; a lone value gets 0."""
+    n = df.notna().sum(axis=1)
+    return (df.rank(axis=1).sub((n + 1) / 2, axis=0)).div(((n - 1) / 2).clip(lower=0.5), axis=0)
+
+
 class Standardizer:
     """Leak-safe normalizer for ML pipelines.
 
