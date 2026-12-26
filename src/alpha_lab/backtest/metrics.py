@@ -59,3 +59,24 @@ def monthly_table(returns: pd.Series) -> pd.DataFrame:
     yearly.index = yearly.index.year
     table["YTD"] = yearly.reindex(table.index)
     return table
+
+
+def scorecard(excess: pd.Series, cash: pd.Series, periods: int = 252) -> dict[str, float]:
+    """One portfolio on many measures: return, risk, and how long and how deep the bad times were.
+
+    ``excess`` is the return over cash; everything but the Sharpe ratio uses the total return. ``Underwater`` is the
+    longest time below an earlier peak, in years; ``Ulcer`` the root mean square drawdown; ``Worst5y`` the lowest annualized
+    return over five years.
+    """
+    total = excess + cash.reindex(excess.index)
+    dd = drawdown(total)
+    wealth = (1 + total).cumprod()
+    at_peak = pd.Series(np.where(dd >= 0, np.arange(len(dd)), np.nan), index=dd.index).ffill().fillna(-1)
+    stats = summary(total, periods)
+    return {
+        "CAGR": stats["CAGR"], "AnnVol": stats["AnnVol"], "Sharpe": float(sharpe(excess, periods=periods)),
+        "MaxDD": stats["MaxDD"], "Calmar": stats["Calmar"], "Ulcer": float(np.sqrt((dd**2).mean())),
+        "Underwater": float((np.arange(len(dd)) - at_peak).max() / periods),
+        "WorstYear": float(((1 + total).groupby(total.index.year).prod() - 1).min()),
+        "Worst5y": float(((wealth / wealth.shift(5 * periods)) ** (1 / 5) - 1).min()),
+    }

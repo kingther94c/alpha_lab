@@ -14,6 +14,7 @@ from alpha_lab.data import snapshot as snap
 
 _BUNDESBANK = "https://api.statistiken.bundesbank.de/rest/download/{key}?format=csv&lang=en"
 _AQR = "https://www.aqr.com/-/media/AQR/Documents/Insights/Data-Sets/Commodities-for-the-Long-Run-Index-Level-Data-Monthly.xlsx"
+_PINK_SHEET = "https://thedocs.worldbank.org/en/doc/18675f1d1639c7a34d463f59263ba0a2-0050012025/related/CMO-Historical-Data-Monthly.xlsx"
 GRAMS_PER_OUNCE = 31.1034768
 
 
@@ -58,3 +59,14 @@ def load_aqr_commodities(*, end: str, snapshot: str) -> pd.Series:
         raw.index = pd.DatetimeIndex(pd.to_datetime(raw.index), name="Date")
         frame = snap.write(snapshot, "aqr", "commodities", raw)
     return frame.loc[frame.index < pd.Timestamp(end), "excess"]
+
+
+def load_world_bank_gold(*, end: str, snapshot: str) -> pd.Series:
+    """Monthly *average* dollar gold price since 1960, stamped month-end. Averages look smoother than prices: for gaps only."""
+    frame = snap.read(snapshot, "worldbank", "gold")
+    if frame is None:
+        raw = pd.read_excel(io.BytesIO(_get(_PINK_SHEET)), sheet_name="Monthly Prices", header=4, index_col=0).iloc[1:]
+        months = pd.PeriodIndex(raw.index.astype(str).str.replace("M", "-"), freq="M")
+        gold = pd.DataFrame({"gold": raw["Gold"].astype(float).to_numpy()}, index=months.to_timestamp(how="end").normalize())
+        frame = snap.write(snapshot, "worldbank", "gold", gold.rename_axis("Date"))
+    return frame.loc[frame.index < pd.Timestamp(end), "gold"]

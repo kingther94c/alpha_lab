@@ -9,8 +9,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from alpha_lab.data.loaders.fred import load_series
-from alpha_lab.data.loaders.french import load_french_daily
+from alpha_lab.data.loaders.fred import load_cash_rate, load_series
+from alpha_lab.data.loaders.french import load_french_daily, load_french_international
+from alpha_lab.data.loaders.long_history import (
+    load_aqr_commodities,
+    load_frankfurt_gold,
+    load_world_bank_gold,
+)
 from alpha_lab.data.loaders.yfinance import load_prices
 
 STAND_INS: dict[str, list[str]] = {
@@ -87,3 +92,62 @@ def load_core_panel(end: str, *, snapshot: str) -> pd.DataFrame:
     out = out.loc[first:]
     out[["TLT", "IEF"]] = out[["TLT", "IEF"]].fillna(0.0)       # bond-market holidays
     return out
+
+
+# Before the ETF: a mutual fund, and before that a French series (industries daily, regions monthly).
+REGIONS = {"VGK": ("VEURX", "Ind_Eur_With_UK"), "EWJ": (None, "Japan"), "EEM": ("VEIEX", None), "FXI": (None, None)}
+INDUSTRIES = {"COPX": "Mines", "XLE": "Oil", "GDX": "Gold"}
+STAND_IN_FEE = 0.004           # a year, charged to French and price-only series
+COMMODITY_FEE = 0.0085
+
+
+def load_allocation_panel(end: str, *, snapshot: str) -> pd.DataFrame:
+    """Daily total returns from 1975 for long-term mixes and tactical swaps. NaN until an asset has data.
+
+    US stocks and bonds, gold and commodities, Europe, Japan, emerging markets (1994), China (2004), and copper miners,
+    energy and gold miners. Where only monthly data exists (regions before their fund, commodities before 2002-07, gold
+    1999-01 to 2000-08) the whole month's return falls on its last trading day, so daily volatility is not usable there.
+    COPX before 2010 is the US non-ferrous mining industry, correlated 0.91 with it afterwards.
+    """
+    out = load_core_panel(end, snapshot=snapshot)[["SPY", "TLT", "IEF"]]
+    days = out.index
+    months = days.to_period("M")
+    last_day = pd.Series(days, index=days).groupby(months).last()
+
+    def on_last_day(monthly: pd.Series) -> pd.Series:
+        by_month = monthly.groupby(monthly.index.to_period("M")).last().reindex(last_day.index)
+        return pd.Series(by_month.to_numpy(), index=pd.DatetimeIndex(last_day)).reindex(days)
+
+    def before(series: pd.Series, fill: pd.Series) -> pd.Series:
+        """``fill`` up to the month in which ``series`` starts (its first full month), then ``series``."""
+        first = series.first_valid_index()
+        start = (first + pd.offsets.MonthBegin(1)).normalize() if first is not None else days[-1] + pd.Timedelta(days=1)
+        return series.where(days >= start, fill.where(days < start))
+
+    macro = load_macro_panel(end, snapshot=snapshot)[0].pct_change(fill_method=None).reindex(days)
+    frankfurt = load_frankfurt_gold(end=end, snapshot=snapshot)
+    daily_gold = frankfurt.reindex(days.union(frankfurt.index)).ffill().reindex(days).pct_change(fill_method=None)
+    average = load_world_bank_gold(end=end, snapshot=snapshot)
+    monthly_gold = on_last_day(average.pct_change())
+    old_gold = daily_gold.where(days < "1999-01-01", monthly_gold.fillna(0.0))
+    out["GLD"] = before(macro["GLD"], old_gold - STAND_IN_FEE / 252)
+
+    cash = (1 + load_cash_rate(days, snapshot=snapshot)[0]).groupby(months).prod() - 1
+    excess = load_aqr_commodities(end=end, snapshot=snapshot)
+    cash.index = cash.index.to_timestamp(how="end").normalize()
+    excess.index = excess.index + pd.offsets.MonthEnd(0)
+    out["DBC"] = before(macro["DBC"], on_last_day(excess + cash - COMMODITY_FEE / 12).fillna(0.0))
+
+    funds = [*REGIONS, *(fund for fund, _ in REGIONS.values() if fund), *INDUSTRIES]
+    prices = load_prices(funds, "1985-01-01", end, field="Adj Close", auto_adjust=False, snapshot=snapshot)
+    returns = prices.reindex(days).pct_change(fill_method=None)
+    for etf, (fund, region) in REGIONS.items():
+        series = before(returns[etf], returns[fund]) if fund else returns[etf]
+        if region:
+            monthly = load_french_international(region, end=end, snapshot=snapshot) - STAND_IN_FEE / 12
+            series = before(series, on_last_day(monthly).fillna(0.0))
+        out[etf] = series
+    industries = load_french_daily("49_Industry_Portfolios_daily", end=end, snapshot=snapshot).reindex(days)
+    for etf, industry in INDUSTRIES.items():
+        out[etf] = before(returns[etf], industries[industry] - STAND_IN_FEE / 252)
+    return out.loc["1975-01-01":]
