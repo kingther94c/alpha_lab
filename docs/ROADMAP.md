@@ -239,6 +239,10 @@ timing are separate strategies.
 - *Tactical, on its own capital against cash:* the combined timing of regions, resources and bonds **passed its design rules** (Sharpe 0.73 over 1976–2022, 80/20
   has 0.49). Swapping out of SPY did not work. **Next: the user decides whether to open the holdout once for it** (`23_tactical_holdout.ipynb`, locked).
 
+**A forecasting framework with macro indicators — done 2026-12-26, [`reject`](research_decisions/2026-12-26_macro_forecast.md) for monthly timing of asset classes.** Universe, indicator library
+(14 unrevised macro series), out-of-sample forecast and weights are separate parts (`data.macro_indicators`, `ml.return_forecast`). No indicator beat luck, and macro added nothing to trend.
+The framework stays. **Next: relative returns across 49 industries**, where there is far more evidence per month.
+
 Mutual funds extend most asset classes to the early 1990s, which doubles the sample for the next studies.
 
 **What the data allows** (checked 2026-12-25):
