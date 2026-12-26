@@ -44,3 +44,12 @@ def sharpe(returns: Frame, rf: float = 0.0, periods: int = 252) -> Frame | float
     mu = excess.mean()
     sd = excess.std()
     return (mu / sd) * np.sqrt(periods)
+
+
+def pool_at_vol(parts: list[pd.Series], target_vol: float = 0.10, periods: int = 252) -> pd.Series:
+    """Join return streams of consecutive periods after scaling each to ``target_vol``.
+
+    Keeps a volatile period from dominating a pooled test. It uses each part's full-sample volatility, so
+    it is for evaluation only, never for building weights.
+    """
+    return pd.concat([r * (target_vol / annualized_vol(r, periods=periods)) for r in parts])
