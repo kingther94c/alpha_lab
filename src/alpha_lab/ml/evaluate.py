@@ -105,3 +105,14 @@ def forecast_edge(
         "win_rate": float((by_period > 0).mean()),
         "n": int(len(diff)),
     }
+
+
+def clark_west(actual: pd.Series, forecast: pd.Series, baseline: pd.Series, *, lags: int | None = None) -> float:
+    """Clark-West (2007) t-stat: does ``forecast`` beat the simpler ``baseline`` it nests?
+
+    A larger model pays for estimating coefficients that may be zero, so its squared error is unfairly high; this adds back
+    the squared gap between the two forecasts. One-sided: 1.28 is 10%, 1.65 is 5%. ``lags`` = label horizon - 1 if labels overlap.
+    """
+    x = pd.concat([actual, forecast, baseline], axis=1, keys=["y", "f", "b"]).dropna()
+    gain = (x["y"] - x["b"]) ** 2 - (x["y"] - x["f"]) ** 2 + (x["b"] - x["f"]) ** 2
+    return newey_west_tstat(gain, lags=lags)

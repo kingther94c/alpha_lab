@@ -90,6 +90,22 @@ class WalkForwardSplit:
             fold_id += 1
 
 
+class ExpandingSplit:
+    """Refit at every ``step``-th decision time on everything before it, after ``min_train`` times.
+
+    With one-period labels nothing needs purging: the label of the previous decision time is known now.
+    """
+
+    def __init__(self, min_train: int, step: int = 1):
+        self.min_train, self.step = min_train, step
+
+    def split(self, index: pd.DatetimeIndex) -> Iterator[Split]:
+        times = index.sort_values()
+        for fold, i in enumerate(range(self.min_train, len(times), self.step)):
+            yield Split(train=times[:i], val=times[i : i + self.step], fold_id=fold)
+
+
+
 class PurgedKFold:
     """Purged + embargoed K-fold for overlapping labels.
 
