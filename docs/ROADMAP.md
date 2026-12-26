@@ -241,6 +241,10 @@ timing are separate strategies.
 
 **A forecasting framework with macro indicators — done 2026-12-26, [`reject`](research_decisions/2026-12-26_macro_forecast.md) for monthly timing of asset classes.** Universe, indicator library
 (14 unrevised macro series), out-of-sample forecast and weights are separate parts (`data.macro_indicators`, `ml.return_forecast`). No indicator beat luck, and macro added nothing to trend.
+
+**Forecasting infrastructure and relative industry returns — done 2026-12-26, [`needs_revision`](research_decisions/2026-12-26_industry_relative.md).** Shared pieces for every study (`backtest.evaluation`,
+`features.market_neutral`, `portfolio.neutral`, panel forecasts; guide: [forecasting_framework.md](forecasting_framework.md)). With beta taken out, 49 US industries are predictable, mostly before 1998;
+residual momentum survives costs and late trading, macro sensitivities add nothing. Next: the momentum rule on listed ETFs, then ask about the holdout.
 The framework stays. **Next: relative returns across 49 industries**, where there is far more evidence per month.
 
 Mutual funds extend most asset classes to the early 1990s, which doubles the sample for the next studies.
