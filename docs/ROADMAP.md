@@ -19,7 +19,7 @@ Guiding rules (from CLAUDE.md):
 | **Forecasting** | Holdout-masked labels (forward return and its cross-sectional rank, forward realized variance, forward max drawdown), walk-forward fit/predict with purging, skill against a baseline (QLIKE, Brier, Diebold–Mariano, rank-IC edge); splitters, block bootstrap | A daily / monthly feature set in the package (the four studies built theirs inline) |
 | **Portfolio** | Equal / inverse-vol / momentum / mean-variance weights, active MV, vol target, vol forecast → weights | Rank → tilt weights; risk parity |
 | **Backtest** | Vector engine: 1-bar lag, commission, per-symbol slippage, perp funding, cost of cash; cost scenarios; metrics; Backtrader cross-check; append-only run log (trial count) | — |
-| **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum, multi-asset trend and composite (both rejected) | — |
+| **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum, multi-asset trend, composite and macro state (all rejected) | — |
 | **Analytics / stats** | Returns, IC (scalar and per date), quantile returns, risk contributions, CVaR, event study; rolling OLS; bootstrap Sharpe CI, deflated Sharpe, Newey-West t-stat | IC decay; exposure; regimes |
 | **Reporting** | Plotly equity / drawdown / monthly heatmap | A shared HTML report renderer (two per-study scripts exist) |
 | **Execution** | `quant_bot_manager`: Binance broker (demo / testnet / gated live), runner, SQLite store, risk kill-switch, Streamlit cockpit, CLI | — |
@@ -196,7 +196,7 @@ inside one asset class (sectors above all) shares one large market factor.
 
 | Order | Study | Universe | All series from | Compared with |
 |---|---|---|---|---|
-| 1 | Multi-asset macro. Trend and a four-signal composite: done, `reject`. Left: macro state | equities, rates, credit, gold, commodities | 2008 as ETFs; 1992 with fund stand-ins | static risk-balanced mix; 60/40 |
+| 1 | Multi-asset macro. Trend, a four-signal composite and macro state: done, `reject` | equities, rates, credit, gold, commodities | 2008 as ETFs; 1992 with fund stand-ins | static risk-balanced mix; 60/40 |
 | 2 | Country rotation on four signals: done, `reject` | 25 country ETFs | 1998 for 17 of them | equal weight |
 | 3 | Sector rotation: on hold | 11 sector SPDRs | 2018 for all, 1999 for nine | SPY and equal weight |
 | 4 | Factor rotation: on hold | MTUM, VLUE, QUAL, USMV, SIZE | 2013-07 | equal weight of the same factors |
@@ -214,6 +214,13 @@ little.
 [`reject`](research_decisions/2026-12-26_country_rotation_composite.md).** The change in Sharpe was −0.02, and the test was sharp enough
 to see a gain of 0.06. Zero costs would not have helped. Sectors and factors have fewer assets and less history, so
 running these signals there is on hold until there is a different idea to test.
+
+**The core portfolio is 100% SPY** (decided 2026-12-26): SPY is not sold, and a study has to improve on it.
+
+**SPY plus an overlay of bonds, credit, gold and commodities — done 2026-12-26,
+[`reject`](research_decisions/2026-12-26_spy_plus_overlay.md).** Held fixed on borrowed money it added 0.06 of Sharpe (t = 1.6) at T-bills
++ 1.5%; the borrowing cost decides it. Macro state did not improve it. **Lead:** steering the overlay by trend did, in both
+eras, on data where trend had already been seen. Next: fix that version and test it once on the holdout.
 
 Mutual funds extend most asset classes to the early 1990s, which doubles the sample for the next studies.
 
@@ -238,8 +245,9 @@ Mutual funds extend most asset classes to the early 1990s, which doubles the sam
 - Plain 12-1 momentum starts from a poor prior: sectors 0.05, countries −0.40 (long/short, corrected).
 - Report the neighbourhood of a setting, not just the setting: that is what sank P7.
 
-**To build, each with the first study that needs it:** macro-state features, risk-balanced
-weights with correlations. Built so far: carry, momentum, value and skewness signals (`features.cross_asset`), rank →
+**To build, each with the first study that needs it:** risk-balanced
+weights with correlations. Built so far: macro-state score (`strategies.macro_state`), the multi-asset panel back to the 1980s
+(`data.macro_panel`), carry, momentum, value and skewness signals (`features.cross_asset`), rank →
 tilt (`strategies.macro_composite`), risk-balanced weights without correlations (`strategies.macro_trend`), comparison
 at equal volatility (`stats.tests.sharpe_difference`).
 
