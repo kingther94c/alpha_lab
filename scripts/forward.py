@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import subprocess
+import time
 
 import numpy as np
 import pandas as pd
@@ -26,7 +27,14 @@ STATUS = {"benchmark": "基准", "calmer alternative": "较稳的备选", "rejec
 
 def load(now: pd.Timestamp) -> tuple[pd.DataFrame, pd.Series]:
     """Adjusted closes and the T-bill rate, finished sessions only."""
-    prices = load_prices(list(fw.ASSETS), "2006-01-01")
+    for wait in (10, 30, 0):                              # on a fresh machine Yahoo's local cache can be locked for a moment
+        try:
+            prices = load_prices(list(fw.ASSETS), "2006-01-01")
+            break
+        except ValueError:
+            if not wait:
+                raise
+            time.sleep(wait)
     prices = prices[fw.closes(prices.index) + pd.Timedelta(hours=2) < now].dropna(subset=["SPY"])
     cash, source = load_cash_rate(prices.index)
     if not source.startswith("FRED"):
