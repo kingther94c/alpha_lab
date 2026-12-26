@@ -94,7 +94,7 @@ The research pipeline is `data → features → weights → backtest → decisio
 - `features/` — transforms (zscore, winsorize, rank, train-only `Standardizer`) and the leak-safe
   intraday feature set
 - `portfolio/` — equal-weight / inverse-vol / momentum / mean-variance weights, vol targeting
-- `strategies/` — named target-weight functions: the P7 crypto book, the congressional-flow book,
+- `strategies/` — named target-weight functions: the P7 crypto book, multi-asset trend, the congressional-flow book,
   sector and country momentum
 - `backtest/` — the vectorized engine (1-bar lag, commission, slippage, funding, cost of cash),
   cost scenarios, metrics, an optional Backtrader cross-check

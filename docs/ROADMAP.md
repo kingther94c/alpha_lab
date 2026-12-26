@@ -19,7 +19,7 @@ Guiding rules (from CLAUDE.md):
 | **Forecasting** | Holdout-masked labels (forward return and its cross-sectional rank, forward realized variance, forward max drawdown), walk-forward fit/predict with purging, skill against a baseline (QLIKE, Brier, Diebold–Mariano, rank-IC edge); splitters, block bootstrap | A daily / monthly feature set in the package (the four studies built theirs inline) |
 | **Portfolio** | Equal / inverse-vol / momentum / mean-variance weights, active MV, vol target, vol forecast → weights | Rank → tilt weights; risk parity |
 | **Backtest** | Vector engine: 1-bar lag, commission, per-symbol slippage, perp funding, cost of cash; cost scenarios; metrics; Backtrader cross-check; append-only run log (trial count) | — |
-| **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum | — |
+| **Strategies** | P7 crypto book (5 sleeves, wired to the paper bot), congressional-flow book (rejected), sector and country momentum, multi-asset trend (rejected) | — |
 | **Analytics / stats** | Returns, IC (scalar and per date), quantile returns, risk contributions, CVaR, event study; rolling OLS; bootstrap Sharpe CI, deflated Sharpe, Newey-West t-stat | IC decay; exposure; regimes |
 | **Reporting** | Plotly equity / drawdown / monthly heatmap | A shared HTML report renderer (two per-study scripts exist) |
 | **Execution** | `quant_bot_manager`: Binance broker (demo / testnet / gated live), runner, SQLite store, risk kill-switch, Streamlit cockpit, CLI | — |
@@ -196,10 +196,15 @@ inside one asset class (sectors above all) shares one large market factor.
 
 | Order | Study | Universe | All series from | Compared with |
 |---|---|---|---|---|
-| 1 | Multi-asset macro: trend first, then carry and macro-state tilts on top | equities, rates, credit, gold, commodities, USD | ~2008 (credit and USD ETFs start 2007) | static risk-balanced mix; 60/40 |
+| 1 | Multi-asset macro. Trend: done, `reject`. Next: carry, then macro state | equities, rates, credit, gold, commodities | 2008 as ETFs; 1992 with fund stand-ins | static risk-balanced mix; 60/40 |
 | 2 | Country rotation: momentum, value, both | 18 country ETFs | 2012 for all, 2004 without INDA | equal weight |
 | 3 | Sector rotation | 11 sector SPDRs | 2018 for all, 1999 for nine | SPY and equal weight |
 | 4 | Factor rotation | MTUM, VLUE, QUAL, USMV, SIZE | 2013-07 | equal weight of the same factors |
+
+**Multi-asset trend — done 2026-12-26, [`reject`](research_decisions/2026-12-26_multi_asset_trend.md), narrowly.**
+Against a static risk-balanced mix at equal volatility it added 0.18 of Sharpe over 1992–2022 with t = 1.96, against a
+bar of 2; almost all of it came after 2008. It did cut losses in slow bear markets. The holdout stays locked.
+Mutual funds extend most asset classes to the early 1990s, which doubles the sample for the next studies.
 
 **What the data allows** (checked 2026-12-25):
 
@@ -223,8 +228,8 @@ inside one asset class (sectors above all) shares one large market factor.
 - Report the neighbourhood of a setting, not just the setting: that is what sank P7.
 
 **To build, each with the first study that needs it:** monthly features (trend, carry, value proxy, macro
-state), rank → tilt weights, risk-balanced weights with correlations, one table comparing a strategy with its
-benchmark at equal volatility.
+state), rank → tilt weights, risk-balanced weights with correlations. Built with the trend study: risk-balanced
+weights without correlations (`strategies.macro_trend`), comparison at equal volatility (`stats.tests.sharpe_difference`).
 
 ---
 
