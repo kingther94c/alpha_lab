@@ -97,7 +97,7 @@ call is possible in a crash; the backtest does not model one.
 
 - **Overlay steered by trend.** It beat the fixed overlay in both eras here, but trend had already been tested on this data, so
   its t-stat is not evidence. The one honest test left is the holdout: fix the rule and the financing cost, then open it once.
-- 100% SPY is the benchmark for further studies.
+- The core was changed to 80% SPY and 20% TLT later the same day; `17_core_8020_trend_overlay.ipynb` continues there.
 
 ## 11. Appendix / supporting artifacts
 

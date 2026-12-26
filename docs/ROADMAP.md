@@ -215,12 +215,17 @@ little.
 to see a gain of 0.06. Zero costs would not have helped. Sectors and factors have fewer assets and less history, so
 running these signals there is on hold until there is a different idea to test.
 
-**The core portfolio is 100% SPY** (decided 2026-12-26): SPY is not sold, and a study has to improve on it.
+**The core portfolio is 80% SPY and 20% TLT** (decided 2026-12-26, after a first version of 100% SPY): it is not sold, and
+a study has to improve on it.
 
 **SPY plus an overlay of bonds, credit, gold and commodities — done 2026-12-26,
 [`reject`](research_decisions/2026-12-26_spy_plus_overlay.md).** Held fixed on borrowed money it added 0.06 of Sharpe (t = 1.6) at T-bills
 + 1.5%; the borrowing cost decides it. Macro state did not improve it. **Lead:** steering the overlay by trend did, in both
-eras, on data where trend had already been seen. Next: fix that version and test it once on the holdout.
+eras, on data where trend had already been seen.
+
+**The 80/20 core plus a trend-steered overlay — waiting for the holdout** (`notebooks/10_strategy_research/17_core_8020_trend_overlay.ipynb`).
+On 1992–2022 it adds 0.12 of Sharpe (t = 2.3) at T-bills + 1.5%, and passes its gate. Rules and holdout code are committed
+(`952a029`); the holdout is opened only when the user says so. The decision record follows the outcome.
 
 Mutual funds extend most asset classes to the early 1990s, which doubles the sample for the next studies.
 
