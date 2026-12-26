@@ -42,3 +42,40 @@ def forecast_weights(
     size = (forecast * np.sqrt(12) / full_at).clip(0.0, cap) * (target_vol / vol).clip(upper=max_leverage)
     live = forecast.notna() & vol.notna()
     return size.where(live, 0.0).div(live.sum(axis=1).clip(lower=1), axis=0)
+
+
+def stack_panel(signals: dict[str, pd.DataFrame], label: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    """Signals and label as one row per (date, asset), the shape :func:`alpha_lab.ml.walk_forward.walk_forward_predict` takes."""
+    x = pd.concat({k: s.stack(future_stack=True) for k, s in signals.items()}, axis=1)
+    return x, label.stack(future_stack=True).reindex(x.index).rename("label")
+
+
+def panel_slopes(signals: dict[str, pd.DataFrame], label: pd.DataFrame, *, min_assets: int = 10) -> pd.DataFrame:
+    """Fama-MacBeth: per date, the slopes of a cross-sectional regression of the label on all signals together.
+
+    A row at ``t`` needs the label of ``t``, so it is only known one period later. Signals should be ranks or z-scores per date;
+    a missing one counts as average (zero).
+    """
+    names = list(signals)
+    x = np.stack([signals[k].reindex(index=label.index, columns=label.columns).to_numpy(float) for k in names], axis=2)
+    y = label.to_numpy(float)
+    out = np.full((len(y), len(names)), np.nan)
+    for t in range(len(y)):
+        ok = np.isfinite(y[t]) & np.isfinite(x[t]).any(axis=1)
+        if ok.sum() < max(min_assets, len(names) + 2):
+            continue
+        design = np.column_stack([np.ones(ok.sum()), np.nan_to_num(x[t, ok])])
+        used = design.std(axis=0) > 0
+        used[0] = True
+        slopes = np.zeros(design.shape[1])
+        slopes[used] = np.linalg.lstsq(design[:, used], y[t, ok], rcond=None)[0]
+        out[t] = np.where(used[1:], slopes[1:], np.nan)
+    return pd.DataFrame(out, index=label.index, columns=names)
+
+
+def panel_forecast(signals: dict[str, pd.DataFrame], label: pd.DataFrame, *, min_train: int = MIN_TRAIN) -> pd.DataFrame:
+    """Forecast which assets will do better: today's signals times the average slope of all completed periods."""
+    slopes = panel_slopes(signals, label).shift(1).expanding(min_train).mean()
+    parts = [signals[k].reindex(index=label.index, columns=label.columns).fillna(0.0).mul(slopes[k].fillna(0.0), axis=0) for k in signals]
+    known = pd.concat({k: s.reindex(index=label.index, columns=label.columns).notna() for k, s in signals.items()}).groupby(level=1).any()
+    return sum(parts).where(known.reindex(label.index)).where(slopes.notna().any(axis=1), axis=0)
