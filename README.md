@@ -87,7 +87,7 @@ make demo-up                         # start mock bot + cockpit
 
 The research pipeline is `data → features → weights → backtest → decision`:
 
-- `data/` — loaders (yfinance, FRED incl. the cash rate, Kenneth French, Binance Vision klines + funding,
+- `data/` — loaders (yfinance, FRED incl. the cash rate, Kenneth French, early gold and commodities, Binance Vision klines + funding,
   congressional disclosures, Polymarket, local files), dated write-once snapshots of revisable
   vendor data, calendars, alignment / forward returns / OHLCV resampling, and the audited
   PM-holdout lock

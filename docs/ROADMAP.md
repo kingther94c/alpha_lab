@@ -14,7 +14,7 @@ Guiding rules (from CLAUDE.md):
 
 | Area | Built | Not built |
 |------|-------|-----------|
-| **Data** | yfinance, FRED (incl. the per-bar cash rate), Kenneth French portfolios, a US stock and bond panel from 1962, Binance Vision klines + funding, congressional disclosures, Polymarket, local files; dated write-once snapshots of yfinance / FRED / French; calendars; alignment, forward returns, OHLCV resampling; PM-holdout lock with audit log | Snapshots are opt-in per call; most existing notebooks still download live |
+| **Data** | yfinance, FRED (incl. the per-bar cash rate), Kenneth French portfolios, a US stock and bond panel from 1962, gold from 1968 (Bundesbank), commodity futures from 1877 (AQR), Binance Vision klines + funding, congressional disclosures, Polymarket, local files; dated write-once snapshots of yfinance, FRED, French, Bundesbank and AQR data; calendars; alignment, forward returns, OHLCV resampling; PM-holdout lock with audit log | Snapshots are opt-in per call; most existing notebooks still download live |
 | **Features** | zscore / winsorize / rank, train-only `Standardizer`, a leak-safe intraday feature set (truncation-tested); carry, momentum, value and skewness across assets | A daily / monthly feature set for ETFs and futures (trend, carry, vol, macro) |
 | **Forecasting** | Holdout-masked labels (forward return and its cross-sectional rank, forward realized variance, forward max drawdown), walk-forward fit/predict with purging, skill against a baseline (QLIKE, Brier, Diebold–Mariano, rank-IC edge); splitters, block bootstrap | A daily / monthly feature set in the package (the four studies built theirs inline) |
 | **Portfolio** | Equal / inverse-vol / momentum / mean-variance weights, active MV, vol target, vol forecast → weights | Rank → tilt weights; risk parity |
@@ -223,10 +223,11 @@ a study has to improve on it.
 + 1.5%; the borrowing cost decides it. Macro state did not improve it. **Lead:** steering the overlay by trend did, in both
 eras, on data where trend had already been seen.
 
-**The 80/20 core plus a trend-steered overlay — [`needs_revision`](research_decisions/2026-12-26_core8020_slate.md)** (`notebooks/10_strategy_research/17_core_8020_trend_overlay.ipynb`).
+**The 80/20 core plus a trend-steered overlay — done 2026-12-26, [`reject`](research_decisions/2026-12-26_core8020_trend_overlay.md)** (`notebooks/10_strategy_research/17_core_8020_trend_overlay.ipynb`).
 On 1992–2022 it adds 0.12 of Sharpe (t = 2.3) at T-bills + 1.5%, and passes its gate. Rules and holdout code are committed
 (`952a029`). A free test on 1964–1991 with Treasuries only did not support it: better than a fixed sleeve (+0.05), no better than the core
-(−0.01). **The holdout stays locked.** Next: test its gold and commodity part before 1992.
+(−0.01). Gold and commodities in 1975–1998 gave the same picture: better than fixed (+0.07, t = 3.7), hardly better than the core (+0.02), and
+not at all without 1979–80. **The holdout was never opened.** Lead: trend is a good way to hold these assets when nothing is borrowed.
 
 **Seven published effects on the 80/20 core — done 2026-12-26, all [`reject`](research_decisions/2026-12-26_core8020_slate.md).** Low volatility,
 variance premium, turn of the month, rebound after a fall, steep curve, stock factors, winter. Stock factors came closest (t = 3.6) but
