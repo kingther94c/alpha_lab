@@ -237,7 +237,7 @@ added nothing after 2008.
 timing are separate strategies.
 - *Long-term:* 80/20 stays the benchmark. No fixed mix was clearly better over 1975–2022; 60/40 was calmer for 0.7 points a year less.
 - *Tactical, on its own capital against cash:* the combined timing of regions, resources and bonds **passed its design rules** (Sharpe 0.73 over 1976–2022, 80/20
-  has 0.49). Swapping out of SPY did not work. **Next: the user decides whether to open the holdout once for it** (`23_tactical_holdout.ipynb`, locked).
+  has 0.49). Swapping out of SPY did not work. It then failed the holdout (`23_tactical_holdout.ipynb`, see below).
 
 **A forecasting framework with macro indicators — done 2026-12-26, [`reject`](research_decisions/2026-12-26_macro_forecast.md) for monthly timing of asset classes.** Universe, indicator library
 (14 unrevised macro series), out-of-sample forecast and weights are separate parts (`data.macro_indicators`, `ml.return_forecast`). No indicator beat luck, and macro added nothing to trend.
@@ -245,7 +245,10 @@ timing are separate strategies.
 **Forecasting infrastructure and relative industry returns — done 2026-12-26, [`reject`](research_decisions/2026-12-26_industry_relative.md).** Shared pieces for every study (`backtest.evaluation`,
 `features.market_neutral`, `portfolio.neutral`, panel forecasts; guide: [forecasting_framework.md](forecasting_framework.md)). With beta taken out, 49 US industries are predictable, mostly before 1998;
 macro sensitivities add nothing. The momentum rule on 31 listed ETFs earns a Sharpe ratio of 0.07 in 2001–2022 ([`reject`](research_decisions/2026-12-26_industry_etf_momentum.md)); more than half of its return
-since 1998 came from 1998–2000. The only tactical candidate that passed its design rules is still `combined` (notebook 22), whose holdout is locked.
+since 1998 came from 1998–2000.
+
+**Tactical `combined`: holdout opened 2026-12-26, [`reject`](research_decisions/2026-12-26_two_layer_allocation.md).** 2023–2026 Sharpe ratio 0.40, against 0.55 for always holding the same assets and 0.83 for 80/20.
+80/20 stays the benchmark and there is no timing candidate left. Data from 2023 on for its twelve funds is used up as a holdout.
 The framework stays. **Next: relative returns across 49 industries**, where there is far more evidence per month.
 
 Mutual funds extend most asset classes to the early 1990s, which doubles the sample for the next studies.

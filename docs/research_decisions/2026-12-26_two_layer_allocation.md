@@ -11,8 +11,8 @@
 | **Slug**         | `two-layer-allocation`                                             |
 | **Date**         | 2026-12-26                                                         |
 | **Researcher**   | Kelvin (run by Claude in a cloud session)                          |
-| **Status**       | long-term: 80/20 `accept` as the benchmark · timing `combined`: `park`, passed on 1976–2022, waiting for the holdout · `regions`, `resources`, `swap`: `reject` |
-| **Notebooks**    | `21_strategic_allocation`, `22_tactical_timing`, `23_tactical_holdout` (locked) in `notebooks/10_strategy_research/` |
+| **Status**       | long-term: 80/20 `accept` as the benchmark · timing `combined`: `reject`, passed on 1976–2022 but failed the holdout 2023–2026 · `regions`, `resources`, `swap`: `reject` |
+| **Notebooks**    | `21_strategic_allocation`, `22_tactical_timing`, `23_tactical_holdout` (opened 2026-12-26) in `notebooks/10_strategy_research/` |
 | **Report**       | none                                                               |
 | **Supersedes**   | —                                                                  |
 | **Superseded by**| —                                                                  |
@@ -93,13 +93,28 @@ The two layers together (after the result was known, not a test):
 ## 9. Decision
 
 - **Long-term: keep 80/20.** 60/40 and 70/20/10 gold are calmer for slightly less return; that is a preference, not a finding.
-- **Timing: `combined` waits for the holdout.** Rules and code are committed and locked in notebook 23. Of past windows as long as the holdout 46% pass; with no true return 2% do.
+- **Timing: `combined` was tested on the holdout and failed; see the section below.** Of past windows of that length 46% pass; with no true return 2% do.
 - **Rejected:** `regions` alone (alpha t just under 2), `resources`, and `swap`. Do not tune them.
 
 ## 10. Next steps
 
-- The user decides whether to open the holdout, once, for `combined`. A pass means paper trading.
+- The holdout was opened once on 2026-12-26 with the user's go-ahead. It is used up for these twelve funds.
 
 ## 11. Appendix / supporting artifacts
 
 - Tests: `tests/test_tactical.py`, `tests/test_long_history.py`.
+
+## Holdout result, 2023-01-03 to 2026-11-30
+
+Opened once, after the user's explicit approval. Code and rules unchanged since `ee16496`; unlocked in `0f788bf`.
+
+| over cash, after costs | Sharpe ratio | return a year | volatility | worst drawdown |
+|---|---|---|---|---|
+| `combined` | 0.40 (t 0.8) | 2.4% | 6.2% | −9.0% |
+| same assets, always held | 0.55 | 3.4% | 6.2% | −8.0% |
+| 80/20 | 0.83 | 10.7% | 12.9% | −16.5% |
+| 80/20 + half of `combined` | 0.80 | 11.9% | 14.9% | −17.1% |
+
+Beats cash: yes. Beats always held: **no**. Improves 80/20: **no**. Drawdown limit: yes. Verdict by the rule: `reject`, no paper trading.
+
+The gaps are within the noise (t −0.5 and −0.4). Over 1976–2026 the strategy has 0.71 and its timing part a t of 1.5. An independent loop version agrees (correlation 1.000).
