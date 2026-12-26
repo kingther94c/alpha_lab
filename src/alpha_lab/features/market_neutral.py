@@ -30,3 +30,22 @@ def residual_returns(returns: pd.DataFrame, market: pd.Series, beta: pd.DataFram
     ``returns`` and ``market`` are over cash; ``beta`` at ``t`` uses data up to ``t`` and is applied to the next row.
     """
     return returns - beta.shift(1).mul(market, axis=0)
+
+
+def monthly_residuals(
+    returns: pd.DataFrame, market: pd.Series, *, window: int = 252
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """(beta, yearly residual volatility, residual return of the month) at the last trading day of each month.
+
+    The month's residual hedges with the beta of the previous month-end, held for the whole month. Months with fewer than 15 returns are NaN.
+    """
+    month = returns.index.to_period("M")
+    ends = pd.DatetimeIndex(pd.Series(returns.index, index=returns.index).groupby(month).last())
+    beta_daily = rolling_beta(returns, market, window=window)
+    vol = (residual_returns(returns, market, beta_daily).rolling(252, min_periods=200).std() * 252**0.5).loc[ends]
+    beta = beta_daily.loc[ends]
+
+    def compound(x):
+        return ((1 + x).groupby(month).prod(min_count=15) - 1).set_axis(ends)
+
+    return beta, vol, compound(returns) - beta.shift(1).mul(compound(market), axis=0)

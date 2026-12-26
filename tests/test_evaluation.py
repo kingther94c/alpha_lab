@@ -86,3 +86,16 @@ def test_panel_forecast_learns_the_good_signal_without_later_data():
     pd.testing.assert_frame_equal(panel_forecast({"good": good, "noise": noise}, changed).iloc[:151], f.iloc[:151])
     x, y = stack_panel({"good": good, "noise": noise}, label)
     assert x.loc[(months[3], 7), "good"] == good.iloc[3, 7] and y.loc[(months[3], 7)] == label.iloc[3, 7]
+
+
+def test_industry_momentum_buys_what_beat_its_beta():
+    from alpha_lab.strategies.industry_momentum import industry_momentum_weights
+
+    r, market, _ = _market_panel()
+    drift = np.tile([0.001, -0.001, -0.001, 0.001], 3)         # unrelated to beta: a view that a neutral book can hold
+    r = r + drift
+    w, beta = industry_momentum_weights(r, market)
+    assert w.iloc[-1][drift > 0].min() > 0 > w.iloc[-1][drift < 0].max()
+    assert abs((w * beta).sum(axis=1)).max() < 1e-9
+    cut, _ = industry_momentum_weights(r.loc[:"2004-06-30"], market.loc[:"2004-06-30"])
+    pd.testing.assert_series_equal(cut.iloc[-1], w.loc[cut.index[-1]])
